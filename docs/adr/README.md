@@ -13,3 +13,6 @@ it costs. New decisions get the next number; superseded ones are marked, never d
 | 0006 | [Reminders are delivered by an in-process polling loop](0006-reminder-delivery.md) | Accepted |
 | 0007 | [Typed long-term memory, learned in the background](0007-typed-memory.md) | Accepted |
 | 0008 | [Routines repeat; weekly plans hold a different activity each day](0008-routines-and-weekly-plans.md) | Accepted |
+| 0009 | [The conversation is voice-only; boards also take taps and typing](0009-taps-and-forms.md) | Accepted |
+| 0010 | [Sparks are earned from finished quests, with limits in code](0010-sparks.md) | Accepted |
+| 0011 | [Local accounts with a session cookie](0011-accounts.md) | Accepted |

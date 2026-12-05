@@ -214,3 +214,15 @@ async def test_waking_loads_the_embedding_model_in_the_background(
     await mine.settle()
 
     assert embedder.calls == 1
+
+
+async def test_a_memory_keeps_the_words_it_came_from(
+    memory: MemoryService, user: User, other: User
+) -> None:
+    await memory.remember(user.id, [GOAL.model_copy(update={"quote": "run a 5k by March"})])
+    await memory.remember(user.id, [GOAL])
+    [saved] = await memory.list(user.id)
+
+    assert (await memory.get(user.id, saved.id)).source_quote == "run a 5k by March"
+    with pytest.raises(MemoryNotFoundError):
+        await memory.get(other.id, saved.id)

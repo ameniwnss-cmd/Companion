@@ -1,62 +1,35 @@
-<p class="status" data-testid="hint"><span class="dot"></span>{{ hint() }}</p>
+<p
+  class="inline-flex items-center gap-2 rounded-full border border-mint/40 bg-night/80 px-3 py-1.5 text-center text-sm"
+  data-testid="hint"
+>
+  <span class="size-2 flex-none animate-blink rounded-full bg-mint"></span>{{ hint() }}
+</p>
 
-<app-orb class="orb" [state]="orbState()" [level]="level" />
+<app-orb class="w-[clamp(11rem,34vmin,17rem)]" [state]="orbState()" [level]="level" />
 
 @if (session.lastHeard() || session.lastSaid()) {
-  <div app-panel class="bubble" aria-live="polite">
-    <span class="pixel-label name">COMPANION</span>
-    @if (session.lastHeard(); as heard) {
-      <p class="you" data-testid="caption-you">
-        <span class="pixel-label">You</span>{{ heard.text }}
-      </p>
-    }
-    @if (session.lastSaid(); as said) {
-      <p class="said" data-testid="caption-companion">
-        <span class="visually-hidden">Companion: </span>{{ said.text }}
-      </p>
-    }
-  </div>
+  <app-captions [heard]="session.lastHeard()?.text" [said]="session.lastSaid()?.text" />
 }
 
 @if (session.pendingAction(); as action) {
   <div
-    app-panel
-    class="pending"
-    role="group"
-    aria-labelledby="pending-title"
+    app-pending-card
     data-testid="pending-action"
-  >
-    <p class="pixel-label" id="pending-title">{{ cardTitle(action.items) }}</p>
-    <ul class="items">
-      @for (item of action.items; track $index) {
-        <li><app-icon [name]="kindIcons[item.kind]" />{{ item.summary }}</li>
-      }
-    </ul>
-    <div class="actions">
-      <button
-        app-button
-        variant="primary"
-        type="button"
-        [disabled]="!session.canSend()"
-        (click)="session.resolve(action.actionId, true)"
-      >
-        <app-icon name="check" />{{ confirmLabel(action.items) }}
-      </button>
-      <button
-        app-button
-        type="button"
-        [disabled]="!session.canSend()"
-        (click)="session.resolve(action.actionId, false)"
-      >
-        <app-icon name="close" />Cancel
-      </button>
-    </div>
-  </div>
+    [items]="action.items"
+    [disabled]="!session.canSend()"
+    (confirmed)="session.resolve(action.actionId, true)"
+    (cancelled)="session.resolve(action.actionId, false)"
+  ></div>
 }
 
 @if (saved(); as done) {
-  <div app-panel class="toast saved" role="status" data-testid="saved">
-    <app-icon name="check" />
+  <div
+    app-card
+    class="flex items-center gap-2.5 py-1.5 pr-1.5 pl-3"
+    role="status"
+    data-testid="saved"
+  >
+    <app-icon name="check" class="text-mint-deep" />
     <span>{{ savedLabel(done.items) }}. Say “undo” if that was wrong.</span>
     <button
       app-button
@@ -80,17 +53,20 @@
 }
 
 @if (problem(); as text) {
-  <p class="problem" role="alert">{{ text }}</p>
+  <p class="rounded-md border-2 border-ink bg-blush px-3 py-1.5 text-center text-ink" role="alert">
+    {{ text }}
+  </p>
 }
 
-<div class="controls">
+<div class="flex items-center gap-3">
   @if (handsFree.on()) {
     <button
       app-button
       variant="primary"
       type="button"
-      class="talk"
-      [class.listening]="handsFree.hearing()"
+      class="talk h-13 px-6 text-lg"
+      [class.animate-talking]="handsFree.hearing()"
+      [class.bg-mint!]="handsFree.hearing()"
       (click)="handsFree.stop()"
     >
       <app-icon name="mic" />End hands-free
@@ -100,13 +76,14 @@
       app-button
       variant="primary"
       type="button"
-      class="talk"
-      [class.listening]="talk.recording()"
+      class="talk h-13 px-6 text-lg"
+      appHoldToTalk
+      (holdStart)="talk.start()"
+      (holdEnd)="talk.stop()"
+      [class.animate-talking]="talk.recording()"
+      [class.bg-mint!]="talk.recording()"
       [disabled]="orbState() === 'offline'"
       [attr.aria-pressed]="talk.recording()"
-      (pointerdown)="talk.start()"
-      (pointerup)="talk.stop()"
-      (pointerleave)="talk.stop()"
     >
       <app-icon name="mic" />{{ talk.recording() ? 'Listening…' : 'Hold to talk' }}
     </button>
@@ -117,6 +94,7 @@
     type="button"
     class="hands-free"
     [class.active]="handsFree.on()"
+    [class.bg-mint!]="handsFree.on()"
     [disabled]="handsFree.starting() || orbState() === 'offline'"
     [attr.aria-pressed]="handsFree.on()"
     [attr.aria-label]="handsFree.on() ? 'Turn hands-free off' : 'Turn hands-free on'"

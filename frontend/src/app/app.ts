@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { AuthService } from './auth/auth.service';
 import { ReminderToast } from './layout/reminder-toast';
 import { TopBar } from './layout/top-bar';
 
@@ -9,4 +10,6 @@ import { TopBar } from './layout/top-bar';
   templateUrl: './app.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class App {}
+export class App {
+  protected readonly auth = inject(AuthService);
+}

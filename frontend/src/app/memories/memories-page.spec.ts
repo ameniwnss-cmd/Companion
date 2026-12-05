@@ -35,6 +35,8 @@ describe('MemoriesPage', () => {
 
   afterEach(() => http.verify());
 
+  const confirmButton = () => page.querySelector('[data-action="confirm"]') as HTMLButtonElement;
+
   const byLabel = (label: string) =>
     Array.from(page.querySelectorAll<HTMLButtonElement>(`button[aria-label="${label}"]`));
 
@@ -66,6 +68,9 @@ describe('MemoriesPage', () => {
     await settle();
 
     byLabel('Forget memory')[0].click();
+    await settle();
+    http.expectNone({ method: 'DELETE' });
+    confirmButton().click();
     http.expectOne({ method: 'DELETE', url: `${URL}/m1` }).flush(null);
     await settle();
 
@@ -104,14 +109,16 @@ describe('MemoriesPage', () => {
   it('asks before forgetting everything', async () => {
     http.expectOne(URL).flush([memory()]);
     await settle();
-    const confirm = vi.spyOn(window, 'confirm');
 
-    confirm.mockReturnValueOnce(false);
     buttons('Forget everything')[0].click();
+    await settle();
+    (page.querySelector('[data-action="cancel"]') as HTMLButtonElement).click();
+    await settle();
     http.expectNone({ method: 'DELETE' });
 
-    confirm.mockReturnValueOnce(true);
     buttons('Forget everything')[0].click();
+    await settle();
+    confirmButton().click();
     await fixture.whenStable();
     http.expectOne({ method: 'DELETE', url: URL }).flush(null);
     await settle();

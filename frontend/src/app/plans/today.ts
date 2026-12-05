@@ -1,4 +1,4 @@
-import { PlanDay, Reminder, Task, WeeklyPlan } from './plans.service';
+import { PlanDay, Reminder, Task, WeeklyPlan } from './quest-store';
 import { weekdayOf } from './repeat';
 
 export interface TodayPlanItem extends PlanDay {

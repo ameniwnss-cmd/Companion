@@ -4,7 +4,7 @@ from enum import StrEnum
 from typing import Annotated, Any
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import Date, DateTime, Enum, ForeignKey, Index, String, Time, func
+from sqlalchemy import Date, DateTime, Enum, ForeignKey, Index, String, Time, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -34,6 +34,19 @@ class User(Base):
     id: Mapped[UuidPk]
     email: Mapped[str] = mapped_column(String(320), unique=True)
     timezone: Mapped[str] = mapped_column(String(64), default="UTC")
+    name: Mapped[str | None] = mapped_column(String(80))
+    password_hash: Mapped[str | None] = mapped_column(String(255))
+    created_at: Mapped[CreatedAt]
+
+
+class AuthSession(Base):
+    __tablename__ = "auth_sessions"
+    __table_args__ = (UniqueConstraint("token_hash", name="uq_auth_sessions_token_hash"),)
+
+    id: Mapped[UuidPk]
+    user_id: Mapped[OwnerId]
+    token_hash: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[Timestamp]
     created_at: Mapped[CreatedAt]
 
 
@@ -70,6 +83,18 @@ class WeeklyPlan(Base):
     user_id: Mapped[OwnerId]
     name: Mapped[Title]
     sessions: Mapped[Json]
+    created_at: Mapped[CreatedAt]
+
+
+class SparkEntry(Base):
+    __tablename__ = "spark_entries"
+    __table_args__ = (UniqueConstraint("user_id", "key", name="uq_spark_entries_user_key"),)
+
+    id: Mapped[UuidPk]
+    user_id: Mapped[OwnerId]
+    key: Mapped[str] = mapped_column(String(80))
+    amount: Mapped[int]
+    earned_on: Mapped[date]
     created_at: Mapped[CreatedAt]
 
 
@@ -132,6 +157,7 @@ class Memory(Base):
     user_id: Mapped[OwnerId]
     kind: Mapped[MemoryKind] = mapped_column(_string_enum(MemoryKind))
     content: Mapped[str] = mapped_column(String(300))
+    source_quote: Mapped[str | None] = mapped_column(String(300))
     embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSIONS))
     expires_at: Mapped[Timestamp | None]
     created_at: Mapped[CreatedAt]

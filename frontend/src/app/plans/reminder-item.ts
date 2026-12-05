@@ -1,17 +1,16 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, booleanAttribute, input, output } from '@angular/core';
-import { Button } from '../ui/button';
-import { Icon } from '../ui/icon';
-import { Reminder } from './plans.service';
+import { DeleteButton } from '../ui/delete-button';
+import { Reminder } from './quest-store';
 import { repeatLabel } from './repeat';
 
 @Component({
   selector: '[app-reminder-item]',
-  imports: [DatePipe, Button, Icon],
+  imports: [DatePipe, DeleteButton],
   template: `
-    <span class="time">
+    <span class="grid flex-none font-bold">
       {{ reminder().remind_at | date: 'h:mm a' }}
-      <span class="pixel-label">
+      <span class="text-xs font-normal text-ink-muted uppercase">
         @if (reminder().repeat_days; as days) {
           {{ repeats(days) }}
         } @else {
@@ -19,21 +18,20 @@ import { repeatLabel } from './repeat';
         }
       </span>
     </span>
-    <span class="main">{{ reminder().title }}</span>
+    <span class="min-w-0 flex-1 wrap-anywhere">{{ reminder().title }}</span>
     @if (removable()) {
-      <button
-        app-button
-        variant="ghost"
-        type="button"
-        [attr.aria-label]="'Delete reminder ' + reminder().title"
-        (click)="removed.emit()"
-      >
-        <app-icon name="trash" />
-      </button>
+      <app-delete-button
+        [label]="'Delete reminder ' + reminder().title"
+        question="Delete this reminder?"
+        (confirmed)="removed.emit()"
+      />
     }
   `,
-  styleUrl: './plan-item.scss',
-  host: { '[class.done]': 'reminder().delivered' },
+  host: {
+    class: 'cozy-tile flex items-center gap-2.5 px-3 py-2',
+    '[class.done]': 'reminder().delivered',
+    '[class.opacity-60]': 'reminder().delivered',
+  },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ReminderItem {

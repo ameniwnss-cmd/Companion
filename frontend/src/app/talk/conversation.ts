@@ -10,13 +10,17 @@ import {
 import { Orb, OrbState } from '../orb/orb';
 import { CompanionSession } from '../session/companion-session';
 import { HandsFree } from '../session/hands-free';
-import { ActionKind, PendingItem } from '../session/protocol';
+import { PendingItem } from '../session/protocol';
 import { PushToTalk } from '../session/push-to-talk';
 import { Button } from '../ui/button';
-import { Icon, IconName } from '../ui/icon';
-import { Panel } from '../ui/panel';
+import { Card } from '../ui/card';
+import { HoldToTalk } from '../ui/hold-to-talk';
+import { Icon } from '../ui/icon';
 import { AudioPlayer } from '../voice/audio-player';
 import { Recorder } from '../voice/recorder';
+import { Captions } from './captions';
+import { PendingCard } from './pending-card';
+import { ticksOff } from './ticks-off';
 
 const HINTS: Record<OrbState, string> = {
   idle: 'Hold the button, or the space bar, and talk',
@@ -30,38 +34,12 @@ const HANDS_FREE_HINTS: Partial<Record<OrbState, string>> = {
   speaking: "Talking. I'll listen again when I'm done.",
 };
 
-const KIND_LABELS: Record<ActionKind, string> = {
-  task: 'New quest',
-  reminder: 'New reminder',
-  weekly_plan: 'New weekly plan',
-  complete_task: 'Quest done',
-};
-
-const KIND_ICONS: Record<ActionKind, IconName> = {
-  task: 'quests',
-  reminder: 'bell',
-  weekly_plan: 'calendar',
-  complete_task: 'promise',
-};
-
-function ticksOff(items: readonly PendingItem[]): boolean {
-  return items.every((item) => item.kind === 'complete_task');
-}
-
-function isTyping(target: EventTarget | null): boolean {
-  return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
-}
-
 @Component({
   selector: 'app-conversation',
-  imports: [Orb, Button, Icon, Panel],
+  imports: [Orb, Button, Card, Icon, HoldToTalk, Captions, PendingCard],
   templateUrl: './conversation.html',
-  styleUrl: './conversation.scss',
   providers: [PushToTalk, HandsFree],
-  host: {
-    '(window:keydown)': 'onKeyDown($event)',
-    '(window:keyup)': 'onKeyUp($event)',
-  },
+  host: { class: 'flex w-full max-w-xl flex-col items-center gap-4' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Conversation {
@@ -73,8 +51,6 @@ export class Conversation {
   private readonly dismissedSaved = signal<number | null>(null);
 
   readonly plansChanged = output();
-
-  protected readonly kindIcons = KIND_ICONS;
 
   protected readonly orbState = computed<OrbState>(() => {
     const state = this.session.state();
@@ -124,18 +100,6 @@ export class Conversation {
     return this.talk.recording() ? this.recorder.level() : this.player.level();
   };
 
-  protected cardTitle(items: readonly PendingItem[]): string {
-    if (items.length === 1) {
-      return KIND_LABELS[items[0].kind];
-    }
-    return ticksOff(items) ? `${items.length} quests done` : `${items.length} new things`;
-  }
-
-  protected confirmLabel(items: readonly PendingItem[]): string {
-    const verb = ticksOff(items) ? 'Tick off' : 'Save';
-    return items.length === 1 ? verb : `${verb} all`;
-  }
-
   protected savedLabel(items: readonly PendingItem[]): string {
     const done = ticksOff(items) ? 'Ticked off' : 'Saved';
     return items.length === 1 ? done : `${done} all ${items.length}`;
@@ -150,25 +114,5 @@ export class Conversation {
     if (this.player.muted()) {
       this.player.stop();
     }
-  }
-
-  protected onKeyDown(event: KeyboardEvent): void {
-    if (!this.pushToTalkKey(event) || event.repeat) {
-      return;
-    }
-    event.preventDefault();
-    void this.talk.start();
-  }
-
-  protected onKeyUp(event: KeyboardEvent): void {
-    if (!this.pushToTalkKey(event)) {
-      return;
-    }
-    event.preventDefault();
-    void this.talk.stop();
-  }
-
-  private pushToTalkKey(event: KeyboardEvent): boolean {
-    return event.code === 'Space' && !isTyping(event.target) && !this.handsFree.on();
   }
 }

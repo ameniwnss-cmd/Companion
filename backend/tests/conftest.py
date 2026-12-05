@@ -4,10 +4,13 @@ from collections.abc import AsyncIterator
 
 import pytest
 from fastapi import FastAPI
+from fastapi.testclient import TestClient
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
+from companion.accounts.service import AccountsService
+from companion.api.session import SESSION_COOKIE
 from companion.config import Environment, Settings
 from companion.conversation.personality import Personality
 from companion.db.models import User
@@ -20,6 +23,17 @@ from companion.users import get_or_create_user
 TEST_DATABASE_URL = os.environ.get(
     "TEST_DATABASE_URL", "postgresql+asyncpg://companion:companion@localhost:5433/companion_test"
 )
+
+
+def sign_in(client: TestClient, email: str = "dev@companion.local") -> None:
+    async def open_session() -> str:
+        sessions = client.app.state.sessions  # type: ignore[attr-defined]  # the app under test
+        user = await get_or_create_user(sessions, email, None)
+        accounts: AccountsService = client.app.state.accounts  # type: ignore[attr-defined]
+        return await accounts.open_session(user.id)
+
+    assert client.portal is not None
+    client.cookies.set(SESSION_COOKIE, client.portal.call(open_session))
 
 
 @pytest.fixture(scope="session")

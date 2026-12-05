@@ -17,6 +17,9 @@ correct is a trust problem. Reply latency also matters in a voice app.
 - **Sensitive topics are never stored.** The extraction prompt forbids health, body, mental
   health, religion, money and similar topics. Code then re-checks every candidate with the same
   keyword rules as the safety router, and nothing is learned from a crisis turn.
+- **Where it came from.** The extraction also returns the few words of the message behind each
+  fact. Code keeps them only if the user really said them and they pass the safety rules. The
+  whole message is never stored.
 - **Recall by meaning.** Memories are embedded with a small local model (Ollama `all-minilm`,
   384 dimensions) and stored in Postgres with pgvector and an HNSW index. The six most relevant
   memories are added to the prompt each turn.

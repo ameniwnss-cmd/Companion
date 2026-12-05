@@ -5,8 +5,8 @@ export type ButtonVariant = 'primary' | 'secondary' | 'tool' | 'tab' | 'ghost' |
 @Component({
   selector: 'button[app-button], a[app-button]',
   template: '<ng-content />',
-  styleUrl: './button.scss',
   host: {
+    class: 'cozy-btn',
     '[attr.data-variant]': 'variant()',
     '[class.active]': 'active()',
   },

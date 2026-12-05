@@ -10,6 +10,7 @@ from companion.memory.extract import (
     EXTRACTION_PROMPT,
     Candidate,
     extract_memories,
+    verified_quote,
     worth_extracting,
 )
 
@@ -93,3 +94,23 @@ async def test_unusable_answers_extract_nothing(answer: object) -> None:
 async def test_provider_failures_are_raised_for_the_caller_to_handle() -> None:
     with pytest.raises(LLMError):
         await extract_memories(FakeLLM(fail=True), "some message here")
+
+
+@pytest.mark.parametrize(
+    ("quote", "kept"),
+    [
+        ("run a 5k by March", "run a 5k by March"),
+        ("RUN A 5K", "RUN A 5K"),
+        ("run a marathon", None),
+        ("", None),
+        (None, None),
+    ],
+)
+def test_a_quote_is_kept_only_if_the_user_said_it(quote: str | None, kept: str | None) -> None:
+    assert verified_quote(quote, "I want to run a 5k by March") == kept
+
+
+def test_a_quote_that_needs_care_is_not_kept() -> None:
+    said = "I want to kill myself"
+
+    assert verified_quote(said, said) is None

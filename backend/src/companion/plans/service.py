@@ -11,6 +11,7 @@ from companion.actions.matching import is_done
 from companion.actions.service import user_today, utc_now
 from companion.db.models import Reminder, Task, WeeklyPlan
 from companion.db.session import SessionFactory
+from companion.sparks.service import reward_quest
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,6 +44,18 @@ class WeeklyPlanView:
 
 class ItemNotFoundError(LookupError):
     pass
+
+
+class InvalidQuestError(ValueError):
+    pass
+
+
+@dataclass(frozen=True, slots=True)
+class QuestDetails:
+    title: str
+    due_at: datetime | None = None
+    repeat_days: list[str] | None = None
+    time_of_day: time | None = None
 
 
 Owned = type[Task] | type[Reminder] | type[WeeklyPlan]
@@ -80,18 +93,58 @@ class PlansService:
             )
             return [_view(task, today) for task in rows]
 
+    async def add_task(self, user_id: uuid.UUID, details: QuestDetails) -> TaskView:
+        self._reject_past(details.due_at)
+        async with self._sessions() as session, session.begin():
+            task = Task(
+                user_id=user_id,
+                title=details.title,
+                due_at=details.due_at,
+                repeat_days=details.repeat_days,
+                time_of_day=details.time_of_day,
+            )
+            session.add(task)
+            await session.flush()
+            await session.refresh(task)
+            return _view(task, await self._today(session, user_id))
+
+    async def edit_task(
+        self, user_id: uuid.UUID, task_id: uuid.UUID, details: QuestDetails
+    ) -> TaskView:
+        async with self._sessions() as session, session.begin():
+            task = await self._owned_task(session, user_id, task_id)
+            if details.due_at != task.due_at:
+                self._reject_past(details.due_at)
+            if bool(task.repeat_days) != bool(details.repeat_days):
+                task.done, task.done_on = False, None
+            task.title = details.title
+            task.due_at = details.due_at
+            task.repeat_days = details.repeat_days
+            task.time_of_day = details.time_of_day
+            return _view(task, await self._today(session, user_id))
+
+    def _reject_past(self, due_at: datetime | None) -> None:
+        if due_at is not None and due_at <= self._clock():
+            raise InvalidQuestError("The due date has already passed.")
+
+    async def _owned_task(
+        self, session: AsyncSession, user_id: uuid.UUID, task_id: uuid.UUID
+    ) -> Task:
+        task = await session.scalar(select(Task).where(Task.id == task_id, Task.user_id == user_id))
+        if task is None:
+            raise ItemNotFoundError(task_id)
+        return task
+
     async def set_task_done(self, user_id: uuid.UUID, task_id: uuid.UUID, done: bool) -> TaskView:
         async with self._sessions() as session, session.begin():
-            task = await session.scalar(
-                select(Task).where(Task.id == task_id, Task.user_id == user_id)
-            )
-            if task is None:
-                raise ItemNotFoundError(task_id)
+            task = await self._owned_task(session, user_id, task_id)
             today = await self._today(session, user_id)
             if task.repeat_days:
                 task.done_on = today if done else None
             else:
                 task.done = done
+            if done:
+                await reward_quest(session, task, today)
             return _view(task, today)
 
     async def reminders(self, user_id: uuid.UUID) -> list[ReminderView]:

@@ -1,3 +1,9 @@
-<app-top-bar />
-<app-reminder-toast />
-<router-outlet />
+@if (auth.account()) {
+  <app-top-bar />
+  <app-reminder-toast />
+  <div class="pt-20">
+    <router-outlet />
+  </div>
+} @else {
+  <router-outlet />
+}

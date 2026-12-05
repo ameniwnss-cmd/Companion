@@ -35,6 +35,7 @@ from companion.db.models import (
 )
 from companion.db.session import SessionFactory
 from companion.llm import ToolCall
+from companion.sparks.service import reward_quest
 
 PENDING_LIFETIME = timedelta(minutes=10)
 UNDO_WINDOW = timedelta(minutes=10)
@@ -392,6 +393,7 @@ async def _tick_off(session: AsyncSession, action: PendingAction, today: date) -
     else:
         task.done = True
     action.record_id = task.id
+    await reward_quest(session, task, today)
 
 
 async def _untick(session: AsyncSession, action: PendingAction) -> None:

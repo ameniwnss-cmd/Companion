@@ -4,7 +4,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { environment } from '../../environments/environment';
-import { Reminder, Task, WeeklyPlan } from '../plans/plans.service';
+import { Reminder, Task, WeeklyPlan } from '../plans/quest-store';
 import { weekdayOf } from '../plans/repeat';
 import { SOCKET_FACTORY } from '../session/companion-session';
 import { FakePlayer, FakeSocket } from '../session/testing/fakes';
@@ -72,6 +72,7 @@ describe('Room', () => {
     http.expectOne(`${API}/tasks`).flush(tasks);
     http.expectOne(`${API}/reminders`).flush(reminders);
     http.expectOne(`${API}/weekly-plans`).flush(plans);
+    http.expectOne(`${API}/sparks`).flush({ balance: 0, earned_today: 0, daily_cap: 10 });
     await settle();
   }
 
@@ -112,6 +113,9 @@ describe('Room', () => {
     const request = http.expectOne({ method: 'PATCH', url: `${API}/tasks/t1` });
     expect(request.request.body).toEqual({ done: true });
     request.flush({ ...OPEN, done: true });
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+    http.expectOne(`${API}/sparks`).flush({ balance: 2, earned_today: 2, daily_cap: 10 });
     await settle();
 
     expect(page.querySelector('[data-testid="today-task"]')).toBeNull();
@@ -127,7 +131,8 @@ describe('Room', () => {
       items: [{ kind: 'task', summary: 'Stretch' }],
     });
     socket.emit({ type: 'action_resolved', id: 'a1', status: 'confirmed' });
-    await settle();
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
     await load([OPEN], []);
 
     expect(page.querySelector('[data-testid="today-task"]')?.textContent).toContain('Stretch');

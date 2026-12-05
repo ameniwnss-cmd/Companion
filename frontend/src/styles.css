@@ -1,0 +1,344 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-night: oklch(0.14 0.032 252);
+  --color-surface: oklch(0.2 0.035 250);
+  --color-raised: oklch(0.23 0.038 248);
+  --color-line: oklch(0.35 0.05 245);
+  --color-parchment: oklch(0.96 0.032 86);
+  --color-parchment-deep: oklch(0.92 0.038 84);
+  --color-ink: oklch(0.24 0.032 52);
+  --color-ink-muted: oklch(0.48 0.035 58);
+  --color-amber: oklch(0.8 0.16 74);
+  --color-gold: oklch(0.87 0.17 86);
+  --color-mint: oklch(0.81 0.12 162);
+  --color-mint-deep: oklch(0.52 0.11 170);
+  --color-rose: oklch(0.72 0.21 355);
+  --color-blush: oklch(0.92 0.055 24);
+  --color-butter: oklch(0.94 0.075 92);
+  --color-sky: oklch(0.91 0.045 225);
+  --color-danger: oklch(0.42 0.17 25);
+
+  --font-pixel: 'Pixelify Sans', ui-monospace, monospace;
+  --font-display: 'Silkscreen', 'Pixelify Sans', ui-monospace, monospace;
+
+  --shadow-card: 0 4px 0 var(--color-ink), 0 12px 28px -8px oklch(0 0 0 / 0.55);
+  --shadow-key: 0 3px 0 var(--color-ink);
+
+  --animate-rise: rise 0.4s ease-out both;
+  --animate-slide: slide-in 0.5s ease-out both;
+  --animate-ring: ring 3s infinite;
+  --animate-twinkle: twinkle 2.4s ease-in-out infinite;
+  --animate-blink: blink 1.4s steps(2) infinite;
+  --animate-talking: pulse 1.2s ease-in-out infinite;
+}
+
+:root {
+  color-scheme: dark;
+  --night: var(--color-night);
+  --ink: var(--color-ink);
+  --mint: var(--color-mint);
+  --mint-deep: oklch(0.62 0.13 170);
+  --mint-glow: oklch(0.86 0.15 165 / 0.6);
+  --amber: var(--color-amber);
+  --amber-glow: oklch(0.85 0.17 80 / 0.55);
+  --sun: var(--color-gold);
+  --leaf: oklch(0.6 0.13 140);
+
+  --color-bg: var(--color-night);
+  --color-text: var(--color-parchment);
+  --color-muted: oklch(0.74 0.035 235);
+  --color-accent: var(--color-amber);
+  --color-on-accent: var(--color-ink);
+  --color-border: var(--color-line);
+  --color-badge: var(--color-raised);
+  --color-supportive: oklch(0.4 0.07 200);
+  --color-crisis: oklch(0.4 0.12 15);
+  --color-warning: var(--color-gold);
+}
+
+@layer base {
+  body {
+    background: var(--color-night);
+    color: var(--color-parchment);
+    font-family: var(--font-pixel);
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px dashed var(--color-amber);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .cozy-card {
+    background: var(--color-parchment);
+    color: var(--color-ink);
+    border: 2px solid var(--color-ink);
+    border-radius: 6px;
+    box-shadow: var(--shadow-card);
+  }
+
+  .cozy-tile {
+    background: var(--tile, color-mix(in oklab, var(--color-parchment-deep) 65%, transparent));
+    color: var(--color-ink);
+    border: 2px solid var(--color-ink);
+    border-radius: 6px;
+    box-shadow: var(--shadow-key);
+  }
+
+  .cozy-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 2.4rem;
+    padding: 0.35rem 0.9rem;
+    border: 2px solid var(--color-ink);
+    border-radius: 6px;
+    background: var(--color-parchment);
+    color: var(--color-ink);
+    box-shadow: var(--shadow-key);
+    font-weight: 600;
+    line-height: 1;
+    text-decoration: none;
+    user-select: none;
+    transition:
+      transform 70ms,
+      background-color 90ms,
+      filter 90ms;
+
+    &:hover:not(:disabled) {
+      background: var(--color-parchment-deep);
+    }
+
+    &:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 var(--color-ink);
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    &[data-variant='primary'] {
+      background: var(--color-amber);
+      font-weight: 700;
+
+      &:hover:not(:disabled) {
+        background: var(--color-amber);
+        filter: brightness(1.07);
+      }
+    }
+
+    &[data-variant='tool'] {
+      width: 2.8rem;
+      height: 2.8rem;
+      padding: 0;
+    }
+
+    &[data-variant='tab'] {
+      min-height: 2.1rem;
+      box-shadow: none;
+    }
+
+    &[data-variant='tab'].active {
+      background: var(--color-ink);
+      color: var(--color-parchment);
+    }
+
+    &[data-variant='ghost'] {
+      min-height: 0;
+      padding: 0.35rem;
+      border-color: transparent;
+      background: transparent;
+      box-shadow: none;
+
+      &:hover:not(:disabled) {
+        border-color: var(--color-ink);
+      }
+    }
+
+    &[data-variant='danger'] {
+      background: var(--color-blush);
+      color: var(--color-danger);
+    }
+  }
+}
+
+@keyframes float {
+  50% {
+    transform: translateY(-14px);
+  }
+}
+@keyframes shadow {
+  50% {
+    transform: scale(0.75);
+    opacity: 0.6;
+  }
+}
+@keyframes ripple {
+  0% {
+    transform: scale(1);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes twinkle {
+  50% {
+    opacity: 0.35;
+    scale: 0.8;
+  }
+}
+@keyframes core-breathe {
+  50% {
+    transform: scale(0.9) rotate(8deg);
+    opacity: 0.8;
+  }
+}
+@keyframes current-flow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes bars {
+  from {
+    height: 4px;
+  }
+  to {
+    height: 22px;
+  }
+}
+@keyframes drift {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  20% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(24px, -30px);
+  }
+  80% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-12px, -60px);
+  }
+}
+@keyframes fall {
+  0% {
+    transform: translate(0, 0) rotate(0);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(60px, 105vh) rotate(540deg);
+    opacity: 0.6;
+  }
+}
+@keyframes flicker {
+  0%,
+  100% {
+    opacity: 0.9;
+  }
+  30% {
+    opacity: 0.65;
+  }
+  55% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0.75;
+  }
+}
+@keyframes sunbeam {
+  from {
+    opacity: 0.6;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes breathe {
+  from {
+    transform: scale(1.02);
+  }
+  to {
+    transform: scale(1.06) translateX(-1%);
+  }
+}
+@keyframes blink {
+  50% {
+    opacity: 0.3;
+  }
+}
+@keyframes pulse {
+  50% {
+    scale: 1.05;
+  }
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    translate: 0 -30%;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes ring {
+  0%,
+  85%,
+  100% {
+    rotate: 0;
+  }
+  90% {
+    rotate: 15deg;
+  }
+  95% {
+    rotate: -15deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition: none !important;
+  }
+}
+
+@layer components {
+  .field {
+    width: 100%;
+    padding: 0.45rem 0.6rem;
+    border: 2px solid var(--color-ink);
+    border-radius: 6px;
+    background: color-mix(in oklab, var(--color-parchment) 70%, white);
+    color: var(--color-ink);
+    color-scheme: light;
+  }
+}

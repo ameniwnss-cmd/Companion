@@ -1,6 +1,7 @@
+import uuid
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from companion.db.models import User
 from companion.db.session import SessionFactory
@@ -16,6 +17,11 @@ def valid_timezone(name: str | None) -> str | None:
     except (ZoneInfoNotFoundError, ValueError):
         return None
     return name
+
+
+async def update_timezone(sessions: SessionFactory, user_id: uuid.UUID, timezone: str) -> None:
+    async with sessions() as session, session.begin():
+        await session.execute(update(User).where(User.id == user_id).values(timezone=timezone))
 
 
 async def get_or_create_user(sessions: SessionFactory, email: str, timezone: str | None) -> User:

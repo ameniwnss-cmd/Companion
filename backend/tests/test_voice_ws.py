@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.testclient import WebSocketTestSession
 
-from companion.api.dev_ws import NOT_HEARD, TOO_LONG
+from companion.api.ws import NOT_HEARD, TOO_LONG
 from companion.config import Settings
 from companion.db.models import Reminder
 from companion.db.session import SessionFactory
@@ -16,6 +16,7 @@ from companion.main import create_app
 from companion.speech.stt import FakeSpeechToText, SpeechError
 from companion.speech.tts import FakeTextToSpeech
 from companion.users import get_or_create_user
+from tests.conftest import sign_in
 
 WEBM = b"\x1a\x45\xdf\xa3" + b"\x00" * 64
 REPLY = "Three times? Look at you. Let's make it four."
@@ -40,9 +41,11 @@ def connect(
         listener=listener or FakeSpeechToText("I went to the gym three times"),
         voice=voice,
     )
-    url = "/dev/ws?speak=true" if speak else "/dev/ws"
-    with TestClient(app) as client, client.websocket_connect(url) as ws:
-        yield ws, voice
+    url = "/api/ws?speak=true" if speak else "/api/ws"
+    with TestClient(app) as client:
+        sign_in(client)
+        with client.websocket_connect(url) as ws:
+            yield ws, voice
 
 
 @pytest.fixture
@@ -152,10 +155,12 @@ async def test_a_due_reminder_is_announced_spoken_and_remembered(
     voice = FakeTextToSpeech()
     app = create_app(settings, llm=llm, listener=FakeSpeechToText("ok, done"), voice=voice)
 
-    with TestClient(app) as client, client.websocket_connect("/dev/ws?speak=true") as ws:
-        announced = turn(ws)
-        ws.send_bytes(WEBM)
-        turn(ws)
+    with TestClient(app) as client:
+        sign_in(client)
+        with client.websocket_connect("/api/ws?speak=true") as ws:
+            announced = turn(ws)
+            ws.send_bytes(WEBM)
+            turn(ws)
 
     first = announced[0]
     assert isinstance(first, dict)

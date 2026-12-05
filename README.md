@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/ameniwnss-cmd/Companion/actions/workflows/ci.yml/badge.svg)](https://github.com/ameniwnss-cmd/Companion/actions/workflows/ci.yml)
 
-**A voice-only AI companion that turns conversations into actions.**
+**A voice AI companion that turns conversations into actions.**
 
 You hold a button and talk. Your companion, a funny, teasing best friend who nags you to follow
 through, talks back, remembers what matters to you, and turns "remind me to call mom tomorrow at
@@ -10,12 +10,15 @@ six" into a real reminder once you confirm it.
 
 **[Watch the demo](https://drive.google.com/file/d/1vVqiOsxZKLSJOrCRkGCAAewaujmxlAHf/view?usp=sharing)**
 
+> The demo and screenshot show the first version. Accounts, hand-added quests, Sparks and the new
+> design came after it; a demo of the newest version is coming soon.
+
 ![The companion's pixel-art room with the orb, today's quests and reminders](docs/screenshot.webp)
 
 ## Highlights
 
-- **Voice only.** Push-to-talk, an animated orb that reacts to audio, and live captions for both
-  sides. There is no chat box.
+- **You talk, it talks back.** Push-to-talk, an animated orb that reacts to audio, and live
+  captions for both sides. There is no chat box.
 - **Actions with consent.** The model proposes tasks, reminders and weekly plans, and ticks off
   the quests you say you finished. Nothing is saved until you say yes, and "undo" takes it back
   ([ADR 0004](docs/adr/0004-pending-actions.md)).
@@ -62,7 +65,7 @@ flowchart LR
 
 | Layer    | Technology                                                                 |
 | -------- | -------------------------------------------------------------------------- |
-| Frontend | Angular 22 (standalone, signals, zoneless), TypeScript strict, Web Audio API, Vitest |
+| Frontend | Angular 22 (standalone, signals, zoneless), TypeScript strict, Web Audio API, Vitest, Tailwind CSS 4 |
 | Backend  | Python 3.13, FastAPI, Pydantic v2, WebSockets, SQLAlchemy 2, Alembic, uv   |
 | Data     | PostgreSQL 17 + pgvector                                                   |
 | AI       | Pluggable providers: Groq (default), Ollama (offline)                      |
@@ -94,14 +97,15 @@ setting has a safe default, so the app and the test suite run without any secret
 
 ### Talk to the companion
 
-Open <http://localhost:4200>, then hold the **Hold to talk** button (or the space bar) and speak.
+Open <http://localhost:4200> and create an account (it stays on your machine), then hold the **Hold to talk** button (or the space bar) and speak.
 The orb listens, thinks and talks back, with live captions for both sides.
 
 - **My room** keeps today's tasks, plan and reminders beside the companion; tick tasks off right
   there. Reminders chime, are spoken aloud and can pop up as system notifications.
-- **Quest log** shows every task, reminder and weekly plan you confirmed, including routines
-  that repeat on chosen days.
-- **Diary** shows what the companion remembers about you, and lets you edit or delete it.
+- **Quest log** shows every task, reminder and weekly plan, including routines that repeat on
+  chosen days. Quests can also be added and edited by hand, and finishing them earns Sparks.
+- **Diary** shows what the companion remembers about you and the words each memory came from,
+  and lets you edit or delete it.
 - **Dev** (development builds only) is a text chat that also shows the safety mode chosen for
   each reply.
 
@@ -122,9 +126,13 @@ curl -L -o backend/.models/kokoro/voices-v1.0.bin \
 Ask for a reminder, a task or a weekly plan to see the confirmation card: nothing is saved
 until you say yes or press Save.
 
-The app runs as a single local user for now: the pages talk to the backend's development
-endpoints, which only exist when `DEV_TEXT_CHANNEL=true` and never in production. Accounts are
-on the list of next steps.
+Each account sees only its own data ([ADR 0011](docs/adr/0011-accounts.md)). If you used the app
+before accounts existed, give that data an email and password once:
+
+```bash
+cd backend
+uv run python -m companion.accounts.claim
+```
 
 ## Quality checks
 
@@ -187,7 +195,9 @@ personality or the model.
 │   ├── orb/              the animated orb, driven by state and voice level
 │   ├── scene/            the animated pixel room backdrop
 │   ├── layout/           top bar, page frame and side cards
-│   ├── ui/               shared building blocks: button, panel, checkbox, filter, icon
+│   ├── ui/               shared building blocks: button, card, form field, dialog, pipes, directives
+│   ├── auth/ account/    sign-up, sign-in, route guards and account settings
+│   ├── data/             shared request state
 │   ├── session/          WebSocket session, protocol and push-to-talk, shared by all pages
 │   ├── voice/            microphone recorder and gapless audio player (Web Audio API)
 │   ├── plans/ memories/  quest log and diary pages, and the task and reminder rows
@@ -214,7 +224,7 @@ personality or the model.
 
 ### Next steps
 
-- Accounts: invite-only sign-in, so the dev channel can become the real user channel
+- Deployment, with a shared sign-in limit and password reset
 - Per-user usage limits on the language model and speech services
 - Offline speech-to-text with a local Whisper model
 

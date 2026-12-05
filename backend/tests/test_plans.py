@@ -5,13 +5,14 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from companion.config import Environment, Settings
+from companion.config import Settings
 from companion.db.models import Reminder, Task, User, WeeklyPlan
 from companion.db.session import SessionFactory
 from companion.llm.fake import FakeLLM
 from companion.main import create_app
 from companion.plans.service import ItemNotFoundError, PlansService
 from companion.users import get_or_create_user
+from tests.conftest import sign_in
 
 SOON = datetime(2037, 11, 20, 9, 0, tzinfo=UTC)
 SESSIONS = [{"day": "monday", "activity": "legs", "minutes": 40}]
@@ -112,46 +113,35 @@ def client(settings: Settings, sessions: SessionFactory) -> Iterator[TestClient]
 
     asyncio.run(seed_dev_user())
     with TestClient(create_app(settings, llm=FakeLLM())) as client:
+        sign_in(client)
         yield client
 
 
 def test_the_plans_api_lists_updates_and_deletes(client: TestClient) -> None:
-    tasks = client.get("/dev/tasks").json()
+    tasks = client.get("/api/tasks").json()
     assert [t["title"] for t in tasks] == ["due soon", "no deadline", "done already"]
 
-    ticked = client.patch(f"/dev/tasks/{tasks[0]['id']}", json={"done": True})
+    ticked = client.patch(f"/api/tasks/{tasks[0]['id']}", json={"done": True})
     assert ticked.status_code == 200
     assert ticked.json()["done"] is True
 
-    reminders = client.get("/dev/reminders").json()
-    assert client.delete(f"/dev/reminders/{reminders[0]['id']}").status_code == 204
-    assert len(client.get("/dev/reminders").json()) == 2
+    reminders = client.get("/api/reminders").json()
+    assert client.delete(f"/api/reminders/{reminders[0]['id']}").status_code == 204
+    assert len(client.get("/api/reminders").json()) == 2
 
-    [plan] = client.get("/dev/weekly-plans").json()
+    [plan] = client.get("/api/weekly-plans").json()
     assert plan["sessions"] == SESSIONS
-    assert client.delete(f"/dev/weekly-plans/{plan['id']}").status_code == 204
-    assert client.delete(f"/dev/weekly-plans/{plan['id']}").status_code == 404
+    assert client.delete(f"/api/weekly-plans/{plan['id']}").status_code == 204
+    assert client.delete(f"/api/weekly-plans/{plan['id']}").status_code == 404
 
 
 def test_invalid_task_updates_are_rejected(client: TestClient) -> None:
-    task_id = client.get("/dev/tasks").json()[0]["id"]
+    task_id = client.get("/api/tasks").json()[0]["id"]
 
-    assert client.patch(f"/dev/tasks/{task_id}", json={"title": "x"}).status_code == 422
-    assert client.patch(f"/dev/tasks/{task_id}", json={"done": "maybe"}).status_code == 422
+    assert client.patch(f"/api/tasks/{task_id}", json={"title": "x"}).status_code == 422
+    assert client.patch(f"/api/tasks/{task_id}", json={"done": "maybe"}).status_code == 422
     unknown = "00000000-0000-0000-0000-000000000000"
-    assert client.patch(f"/dev/tasks/{unknown}", json={"done": True}).status_code == 404
-
-
-def test_the_plans_api_does_not_exist_in_production() -> None:
-    settings = Settings(
-        environment=Environment.PRODUCTION,
-        dev_text_channel=True,
-        reminder_loop_enabled=False,
-        _env_file=None,
-    )
-
-    with TestClient(create_app(settings, llm=FakeLLM())) as client:
-        assert client.get("/dev/tasks").status_code == 404
+    assert client.patch(f"/api/tasks/{unknown}", json={"done": True}).status_code == 404
 
 
 async def test_a_repeating_task_is_done_for_today_only(
@@ -171,3 +161,39 @@ async def test_a_repeating_task_is_done_for_today_only(
     clock[0] = today + timedelta(days=1)
     [tomorrow] = await plans.tasks(user.id)
     assert not tomorrow.done
+
+
+def test_the_plans_api_creates_and_edits_quests(client: TestClient) -> None:
+    created = client.post(
+        "/api/tasks",
+        json={"title": "  read  ", "repeat_days": ["friday", "monday"], "time_of_day": "09:00"},
+    )
+    assert created.status_code == 201
+    assert created.json()["title"] == "read"
+    assert created.json()["repeat_days"] == ["monday", "friday"]
+
+    edited = client.put(
+        f"/api/tasks/{created.json()['id']}",
+        json={"title": "read more", "due_at": "2099-01-01T09:00:00Z"},
+    )
+    assert edited.status_code == 200
+    assert edited.json()["repeat_days"] is None
+
+    assert client.get("/api/sparks").json() == {"balance": 0, "earned_today": 0, "daily_cap": 10}
+
+
+@pytest.mark.parametrize(
+    "quest",
+    [
+        {"title": "   "},
+        {"title": "x" * 201},
+        {"title": "a", "due_at": "2099-01-01T09:00:00"},
+        {"title": "a", "due_at": "2001-01-01T09:00:00Z"},
+        {"title": "a", "repeat_days": []},
+        {"title": "a", "time_of_day": "09:00"},
+        {"title": "a", "repeat_days": ["monday"], "due_at": "2099-01-01T09:00:00Z"},
+        {"title": "a", "done": True},
+    ],
+)
+def test_invalid_quests_are_rejected(client: TestClient, quest: dict[str, object]) -> None:
+    assert client.post("/api/tasks", json=quest).status_code == 422

@@ -1,4 +1,3 @@
-import { TitleCasePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -12,9 +11,11 @@ import { Button } from '../ui/button';
 import { Empty } from '../ui/empty';
 import { Filter, FilterOption } from '../ui/filter';
 import { Icon } from '../ui/icon';
-import { PlansService } from './plans.service';
+import { QuestDraft, QuestStore, Task } from './quest-store';
+import { QuestForm } from './quest-form';
 import { ReminderItem } from './reminder-item';
 import { TaskItem } from './task-item';
+import { WeeklyPlanCard } from './weekly-plan-card';
 
 type TaskFilter = 'all' | 'open' | 'done';
 
@@ -26,14 +27,24 @@ const FILTERS: readonly FilterOption<TaskFilter>[] = [
 
 @Component({
   selector: 'app-plans-page',
-  imports: [TitleCasePipe, MenuPage, Button, Empty, Filter, Icon, ReminderItem, TaskItem],
+  imports: [
+    MenuPage,
+    Button,
+    Empty,
+    Filter,
+    Icon,
+    QuestForm,
+    ReminderItem,
+    TaskItem,
+    WeeklyPlanCard,
+  ],
   templateUrl: './plans-page.html',
-  styleUrl: './plans-page.scss',
-  providers: [PlansService],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PlansPage implements OnInit {
-  protected readonly plans = inject(PlansService);
+  protected readonly plans = inject(QuestStore);
+  protected readonly form = signal<{ task: Task | null } | null>(null);
+  protected readonly saving = signal(false);
   protected readonly filters = FILTERS;
   protected readonly filter = signal<TaskFilter>('all');
 
@@ -53,6 +64,15 @@ export class PlansPage implements OnInit {
   );
 
   ngOnInit(): void {
-    void this.plans.load();
+    this.plans.refresh();
+  }
+
+  protected async save(draft: QuestDraft): Promise<void> {
+    const open = this.form();
+    this.saving.set(true);
+    if (await this.plans.save(draft, open?.task?.id)) {
+      this.form.set(null);
+    }
+    this.saving.set(false);
   }
 }

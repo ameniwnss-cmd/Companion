@@ -1,4 +1,4 @@
-import { Reminder, Task, WeeklyPlan } from './plans.service';
+import { Reminder, Task, WeeklyPlan } from './quest-store';
 import { repeatLabel } from './repeat';
 import { todayPlan, todayReminders, todayTasks } from './today';
 

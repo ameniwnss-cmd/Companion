@@ -3,8 +3,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { environment } from '../../environments/environment';
+import { BACKEND_UNREACHABLE } from '../data/request-state';
 import { PlansPage } from './plans-page';
-import { PLANS_UNREACHABLE, Reminder, Task, WeeklyPlan } from './plans.service';
+import { Reminder, Task, WeeklyPlan } from './quest-store';
 
 const API = environment.apiUrl;
 
@@ -48,6 +49,14 @@ describe('PlansPage', () => {
     http.expectOne(`${API}/tasks`).flush(tasks);
     http.expectOne(`${API}/reminders`).flush(reminders);
     http.expectOne(`${API}/weekly-plans`).flush(plans);
+    http.expectOne(`${API}/sparks`).flush({ balance: 0, earned_today: 0, daily_cap: 10 });
+    await settle();
+  }
+
+  async function paySparks(balance: number): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+    http.expectOne(`${API}/sparks`).flush({ balance, earned_today: balance, daily_cap: 10 });
     await settle();
   }
 
@@ -91,9 +100,68 @@ describe('PlansPage', () => {
     const request = http.expectOne({ method: 'PATCH', url: `${API}/tasks/t1` });
     expect(request.request.body).toEqual({ done: true });
     request.flush({ ...TASK, done: true });
-    await settle();
+    await paySparks(2);
 
     expect(page.querySelector('[data-testid="task"]')?.classList).toContain('done');
+  });
+
+  it('unticks the task again when saving fails', async () => {
+    await load([TASK], [], []);
+
+    (page.querySelector('input[type="checkbox"]') as HTMLInputElement).click();
+    http
+      .expectOne({ method: 'PATCH', url: `${API}/tasks/t1` })
+      .flush('down', { status: 503, statusText: 'Unavailable' });
+    await settle();
+
+    expect(page.querySelector('[data-testid="task"]')?.classList).not.toContain('done');
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain(BACKEND_UNREACHABLE);
+  });
+
+  it('puts a deleted item back when deleting fails', async () => {
+    await load([TASK], [], []);
+
+    (page.querySelector('[aria-label="Delete task Finish essay"]') as HTMLButtonElement).click();
+    await settle();
+    (page.querySelector('[data-action="confirm"]') as HTMLButtonElement).click();
+    http
+      .expectOne({ method: 'DELETE', url: `${API}/tasks/t1` })
+      .flush('down', { status: 503, statusText: 'Unavailable' });
+    await settle();
+
+    expect(page.querySelector('[data-testid="task"]')?.textContent).toContain('Finish essay');
+  });
+
+  it('adds a quest by hand and edits it', async () => {
+    await load([], [], []);
+    const click = async (selector: string) => {
+      (page.querySelector(selector) as HTMLButtonElement).click();
+      await settle();
+    };
+    const name = async (value: string) => {
+      const input = page.querySelector('#quest-title') as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      await settle();
+    };
+
+    await click('button[data-variant="primary"]');
+    await name('Water plants');
+    (page.querySelector('button[type="submit"]') as HTMLButtonElement).click();
+    const added = http.expectOne({ method: 'POST', url: `${API}/tasks` });
+    expect(added.request.body.title).toBe('Water plants');
+    added.flush({ ...TASK, title: 'Water plants', due_at: null });
+    await settle();
+    expect(page.querySelector('app-quest-form')).toBeNull();
+
+    await click('[aria-label="Edit task Water plants"]');
+    await name('Water the ferns');
+    (page.querySelector('button[type="submit"]') as HTMLButtonElement).click();
+    const edited = http.expectOne({ method: 'PUT', url: `${API}/tasks/t1` });
+    edited.flush({ ...TASK, title: 'Water the ferns', due_at: null });
+    await settle();
+
+    expect(page.querySelector('[data-testid="task"]')?.textContent).toContain('Water the ferns');
   });
 
   it('filters quests by progress', async () => {
@@ -119,11 +187,17 @@ describe('PlansPage', () => {
   it('deletes items', async () => {
     await load([TASK], [REMINDER], [PLAN]);
 
-    (page.querySelector('[aria-label="Delete reminder call mom"]') as HTMLButtonElement).click();
+    const remove = async (label: string) => {
+      (page.querySelector(`[aria-label="${label}"]`) as HTMLButtonElement).click();
+      await settle();
+      http.expectNone({ method: 'DELETE' });
+      (page.querySelector('[data-action="confirm"]') as HTMLButtonElement).click();
+    };
+
+    await remove('Delete reminder call mom');
     http.expectOne({ method: 'DELETE', url: `${API}/reminders/r1` }).flush(null);
-    (
-      page.querySelector('[aria-label="Delete weekly plan Get strong"]') as HTMLButtonElement
-    ).click();
+    await settle();
+    await remove('Delete weekly plan Get strong');
     http.expectOne({ method: 'DELETE', url: `${API}/weekly-plans/w1` }).flush(null);
     await settle();
 
@@ -136,9 +210,10 @@ describe('PlansPage', () => {
     http.expectOne(`${API}/tasks`).flush('down', { status: 503, statusText: 'Unavailable' });
     http.expectOne(`${API}/reminders`).flush([]);
     http.expectOne(`${API}/weekly-plans`).flush([]);
+    http.expectOne(`${API}/sparks`).flush({ balance: 0, earned_today: 0, daily_cap: 10 });
     await settle();
 
-    expect(page.querySelector('[role="alert"]')?.textContent).toContain(PLANS_UNREACHABLE);
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain(BACKEND_UNREACHABLE);
   });
 
   it('shows a plan day without minutes as just the activity', async () => {

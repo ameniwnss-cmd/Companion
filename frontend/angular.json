@@ -40,7 +40,7 @@
                 "output": "vad"
               }
             ],
-            "styles": ["src/styles.scss"],
+            "styles": ["src/styles.css"],
             "allowedCommonJsDependencies": [
               "@ricky0123/vad-web",
               "onnxruntime-web",

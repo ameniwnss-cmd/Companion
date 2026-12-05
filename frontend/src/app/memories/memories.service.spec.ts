@@ -2,7 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { environment } from '../../environments/environment';
-import { BACKEND_UNREACHABLE, MemoriesService } from './memories.service';
+import { BACKEND_UNREACHABLE } from '../data/request-state';
+import { MemoriesService } from './memories.service';
 import { Memory } from './memory';
 
 const URL = `${environment.apiUrl}/memories`;
@@ -15,6 +16,7 @@ export function memory(overrides: Partial<Memory> = {}): Memory {
     created_at: '2037-11-18T10:00:00Z',
     updated_at: '2037-11-18T10:00:00Z',
     expires_at: null,
+    source_quote: null,
     ...overrides,
   };
 }

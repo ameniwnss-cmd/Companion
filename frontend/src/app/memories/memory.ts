@@ -9,6 +9,7 @@ export interface Memory {
   created_at: string;
   updated_at: string;
   expires_at: string | null;
+  source_quote: string | null;
 }
 
 export interface MemoryChanges {

@@ -29,6 +29,7 @@ class MemoryView:
     created_at: datetime
     updated_at: datetime
     expires_at: datetime | None
+    source_quote: str | None
 
     @classmethod
     def of(cls, memory: Memory) -> "MemoryView":
@@ -39,6 +40,7 @@ class MemoryView:
             memory.created_at,
             memory.updated_at,
             memory.expires_at,
+            memory.source_quote,
         )
 
 
@@ -87,6 +89,7 @@ class MemoryService:
                 memory = existing or Memory(user_id=user_id)
                 memory.kind = candidate.kind
                 memory.content = candidate.content
+                memory.source_quote = candidate.quote or memory.source_quote
                 memory.embedding = vector
                 memory.expires_at = self._expiry(candidate.kind)
                 session.add(memory)
@@ -112,6 +115,17 @@ class MemoryService:
                 .order_by(Memory.kind, Memory.updated_at.desc())
             )
             return [MemoryView.of(m) for m in memories]
+
+    async def get(self, user_id: uuid.UUID, memory_id: uuid.UUID) -> MemoryView:
+        async with self._sessions() as session:
+            memory = await session.scalar(
+                select(Memory).where(
+                    Memory.id == memory_id, Memory.user_id == user_id, self._active()
+                )
+            )
+            if memory is None:
+                raise MemoryNotFoundError(memory_id)
+            return MemoryView.of(memory)
 
     async def update(
         self,

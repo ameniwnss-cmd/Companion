@@ -10,7 +10,7 @@ export interface FilterOption<T extends string> {
   selector: 'app-filter',
   imports: [Button],
   template: `
-    <div role="group" [attr.aria-label]="label()">
+    <div role="group" class="mb-3 flex flex-wrap gap-1.5" [attr.aria-label]="label()">
       @for (option of options(); track option.value) {
         <button
           app-button
@@ -24,14 +24,6 @@ export interface FilterOption<T extends string> {
         </button>
       }
     </div>
-  `,
-  styles: `
-    div {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.35rem;
-      margin-bottom: 0.8rem;
-    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -9,28 +8,28 @@ import {
 } from '@angular/core';
 import { MenuPage } from '../layout/menu-page';
 import { Button } from '../ui/button';
+import { ConfirmDialog } from '../ui/confirm-dialog';
 import { Empty } from '../ui/empty';
 import { Filter, FilterOption } from '../ui/filter';
 import { Icon } from '../ui/icon';
 import { MemoriesService } from './memories.service';
-import { MEMORY_KINDS, MEMORY_KIND_INFO, Memory, MemoryKind } from './memory';
+import { MEMORY_KINDS, Memory, MemoryKind } from './memory';
+import { MemoryCard } from './memory-card';
 
 type KindFilter = MemoryKind | 'all';
 
 @Component({
   selector: 'app-memories-page',
-  imports: [DatePipe, MenuPage, Button, Empty, Filter, Icon],
+  imports: [MenuPage, Button, ConfirmDialog, Empty, Filter, Icon, MemoryCard],
   templateUrl: './memories-page.html',
-  styleUrl: './memories-page.scss',
   providers: [MemoriesService],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MemoriesPage implements OnInit {
   protected readonly store = inject(MemoriesService);
-  protected readonly info = MEMORY_KIND_INFO;
   protected readonly kind = signal<KindFilter>('all');
   protected readonly editingId = signal<string | null>(null);
-  protected readonly draft = signal('');
+  protected readonly forgetting = signal(false);
 
   protected readonly filters = computed<FilterOption<KindFilter>[]>(() => [
     { value: 'all', label: 'Everything' },
@@ -48,13 +47,8 @@ export class MemoriesPage implements OnInit {
     void this.store.load();
   }
 
-  protected edit(memory: Memory): void {
-    this.editingId.set(memory.id);
-    this.draft.set(memory.content);
-  }
-
-  protected async save(memory: Memory): Promise<void> {
-    const content = this.draft().trim();
+  protected async save(memory: Memory, draft: string): Promise<void> {
+    const content = draft.trim();
     if (content && content !== memory.content) {
       await this.store.update(memory.id, { content });
     }
@@ -62,9 +56,8 @@ export class MemoriesPage implements OnInit {
   }
 
   protected async forgetEverything(): Promise<void> {
-    if (window.confirm('Forget everything your companion remembers about you?')) {
-      await this.store.forgetEverything();
-      this.kind.set('all');
-    }
+    this.forgetting.set(false);
+    await this.store.forgetEverything();
+    this.kind.set('all');
   }
 }

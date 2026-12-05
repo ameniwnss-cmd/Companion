@@ -8,7 +8,7 @@ const BY_DAY_NUMBER = [
   'saturday',
 ] as const;
 
-const WEEK_ORDER = [...BY_DAY_NUMBER.slice(1), BY_DAY_NUMBER[0]];
+export const WEEK_ORDER: readonly string[] = [...BY_DAY_NUMBER.slice(1), BY_DAY_NUMBER[0]];
 const WEEKDAYS = WEEK_ORDER.slice(0, 5);
 const WEEKEND = WEEK_ORDER.slice(5);
 

@@ -2,15 +2,11 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 
 @Component({
   selector: 'app-empty',
-  template: '<p><ng-content /></p>',
-  styles: `
-    p {
-      padding: 0.8rem;
-      color: var(--muted);
-      font-size: 0.95rem;
-      text-align: center;
-    }
-  `,
+  template: '<ng-content />',
+  host: {
+    class:
+      'block rounded-md border border-dashed border-ink/50 p-3 text-center text-sm text-ink-muted',
+  },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Empty {}

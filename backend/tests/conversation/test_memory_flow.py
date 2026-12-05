@@ -12,8 +12,10 @@ from companion.llm.fake import FakeLLM
 from companion.memory.service import MemoryView
 
 NOW = datetime(2037, 11, 18, tzinfo=UTC)
-GOAL = MemoryView(uuid.uuid4(), MemoryKind.GOAL, "Wants to run a 5k by March", NOW, NOW, None)
-CONTEXT = MemoryView(uuid.uuid4(), MemoryKind.RECENT_CONTEXT, "Has exams this week", NOW, NOW, NOW)
+GOAL = MemoryView(uuid.uuid4(), MemoryKind.GOAL, "Wants to run a 5k by March", NOW, NOW, None, None)
+CONTEXT = MemoryView(
+    uuid.uuid4(), MemoryKind.RECENT_CONTEXT, "Has exams this week", NOW, NOW, NOW, None
+)
 
 
 @dataclass

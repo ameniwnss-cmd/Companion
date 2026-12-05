@@ -5,34 +5,57 @@
   footer="✦ EVERY SMALL STEP COUNTS ✦"
   [error]="plans.error()"
 >
+  <div class="mb-4 flex justify-end">
+    <button app-button variant="primary" type="button" (click)="form.set({ task: null })">
+      <app-icon name="sparkles" />New quest
+    </button>
+  </div>
+  @if (form(); as open) {
+    <app-quest-form
+      class="mb-4"
+      [task]="open.task"
+      [busy]="saving()"
+      (saved)="save($event)"
+      (cancelled)="form.set(null)"
+    />
+  }
+
   @if (empty()) {
     <app-empty>
-      Nothing planned yet. Ask your companion for a task, a reminder or a weekly plan.
+      Nothing planned yet. Add a quest, or ask your companion for a task, a reminder or a weekly
+      plan.
     </app-empty>
   } @else {
     @if (plans.tasks().length) {
-      <div class="summary">
-        <app-icon name="sparkles" />
+      <div class="mb-4 flex flex-wrap items-center gap-2.5">
+        <app-icon name="sparkles" class="text-amber" />
         <strong>{{ doneCount() }} of {{ plans.tasks().length }} quests complete</strong>
-        <span class="progress" aria-hidden="true">
+        <span class="ml-auto flex flex-wrap gap-0.5" aria-hidden="true">
           @for (task of plans.tasks(); track task.id) {
-            <span [class.filled]="task.done"></span>
+            <span
+              class="h-3.5 w-4.5 border-2 border-ink"
+              [class]="task.done ? 'bg-mint' : 'bg-parchment-deep'"
+            ></span>
           }
         </span>
       </div>
     }
 
-    <div class="columns">
+    <div class="grid gap-6 md:grid-cols-[1.4fr_1fr]">
       <section aria-labelledby="tasks-heading">
-        <h2 id="tasks-heading"><app-icon name="quests" />Quests</h2>
+        <h2 id="tasks-heading" class="mb-2.5 flex items-center gap-1.5 text-lg font-bold">
+          <app-icon name="quests" class="text-amber" />Quests
+        </h2>
         <app-filter label="Filter quests" [options]="filters" [(value)]="filter" />
-        <ul class="list">
+        <ul class="grid gap-2">
           @for (task of shownTasks(); track task.id) {
             <li
               app-task-item
               data-testid="task"
               removable
+              editable
               [task]="task"
+              (edited)="form.set({ task })"
               (toggled)="plans.setDone(task, !task.done)"
               (removed)="plans.remove('tasks', task.id)"
             ></li>
@@ -42,40 +65,24 @@
         </ul>
 
         @if (plans.weeklyPlans().length) {
-          <h2 class="weekly"><app-icon name="calendar" />Weekly plans</h2>
+          <h2 class="mt-6 mb-2.5 flex items-center gap-1.5 text-lg font-bold">
+            <app-icon name="calendar" class="text-amber" />Weekly plans
+          </h2>
           @for (plan of plans.weeklyPlans(); track plan.id) {
-            <article class="plan" data-testid="weekly-plan">
-              <header>
-                <h3>{{ plan.name }}</h3>
-                <button
-                  app-button
-                  variant="ghost"
-                  type="button"
-                  [attr.aria-label]="'Delete weekly plan ' + plan.name"
-                  (click)="plans.remove('weekly-plans', plan.id)"
-                >
-                  <app-icon name="trash" />
-                </button>
-              </header>
-              <ul>
-                @for (session of plan.sessions; track $index) {
-                  <li>
-                    <span class="pixel-label day">{{ session.day | titlecase }}</span>
-                    {{ session.activity }}
-                    @if (session.minutes) {
-                      · {{ session.minutes }} min
-                    }
-                  </li>
-                }
-              </ul>
-            </article>
+            <app-weekly-plan-card
+              data-testid="weekly-plan"
+              [plan]="plan"
+              (removed)="plans.remove('weekly-plans', plan.id)"
+            />
           }
         }
       </section>
 
       <aside aria-labelledby="reminders-heading">
-        <h2 id="reminders-heading"><app-icon name="bell" class="bell" />Gentle reminders</h2>
-        <ul class="list">
+        <h2 id="reminders-heading" class="mb-2.5 flex items-center gap-1.5 text-lg font-bold">
+          <app-icon name="bell" class="animate-ring text-amber" />Gentle reminders
+        </h2>
+        <ul class="grid gap-2">
           @for (reminder of plans.reminders(); track reminder.id) {
             <li
               app-reminder-item

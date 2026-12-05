@@ -7,8 +7,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from companion import __version__
-from companion.actions.service import ActionService
-from companion.api import dev_memories, dev_plans, dev_ws, health
+from companion.accounts.service import AccountsService
+from companion.actions.service import ActionService, utc_now
+from companion.api import auth, health, memories, plans, sparks, ws
+from companion.api.origin import reject_foreign_writes
 from companion.config import Settings, get_settings
 from companion.conversation.personality import Personality
 from companion.db.session import create_engine, create_session_factory
@@ -27,6 +29,7 @@ from companion.performance import disable_power_throttling
 from companion.plans.service import PlansService
 from companion.realtime.hub import ConnectionHub
 from companion.realtime.reminders import ReminderDispatcher
+from companion.sparks.service import SparksService
 from companion.speech.stt import SpeechToText
 from companion.speech.tts import TextToSpeech
 
@@ -50,8 +53,10 @@ def create_app(
         sessions = create_session_factory(engine)
         hub = ConnectionHub()
         app.state.sessions = sessions
+        app.state.accounts = AccountsService(sessions)
         app.state.actions = ActionService(sessions)
         app.state.plans = PlansService(sessions)
+        app.state.sparks = SparksService(sessions, clock=utc_now)
         app.state.hub = hub
         app.state.reminders = ReminderDispatcher(sessions, hub)
 
@@ -83,6 +88,7 @@ def create_app(
     app.state.settings = settings
     app.state.personality = personality
 
+    app.middleware("http")(reject_foreign_writes)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -91,11 +97,8 @@ def create_app(
         allow_headers=["*"],
     )
 
-    app.include_router(health.router)
-    if settings.dev_text_channel_enabled:
-        app.include_router(dev_ws.router)
-        app.include_router(dev_memories.router)
-        app.include_router(dev_plans.router)
+    for module in (health, auth, plans, memories, sparks, ws):
+        app.include_router(module.router)
     return app
 
 
