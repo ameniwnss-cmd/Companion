@@ -34,6 +34,22 @@ async def _earned_on(session: AsyncSession, user_id: uuid.UUID, day: date) -> in
     return int(total or 0)
 
 
+async def balance_of(session: AsyncSession, user_id: uuid.UUID) -> int:
+    total = await session.scalar(
+        select(func.coalesce(func.sum(SparkEntry.amount), 0)).where(SparkEntry.user_id == user_id)
+    )
+    return int(total or 0)
+
+
+async def today_for(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> date:
+    timezone = await session.scalar(select(User.timezone).where(User.id == user_id))
+    return now.astimezone(ZoneInfo(timezone or "UTC")).date()
+
+
+def spend(session: AsyncSession, user_id: uuid.UUID, key: str, cost: int, today: date) -> None:
+    session.add(SparkEntry(user_id=user_id, key=key, amount=-cost, earned_on=today))
+
+
 async def reward_quest(session: AsyncSession, task: Task, today: date) -> None:
     await session.execute(select(User.id).where(User.id == task.user_id).with_for_update())
     key = _quest_key(task, today)
@@ -61,12 +77,7 @@ class SparksService:
 
     async def summary(self, user_id: uuid.UUID) -> SparkSummary:
         async with self._sessions() as session:
-            timezone = await session.scalar(select(User.timezone).where(User.id == user_id))
-            today = self._clock().astimezone(ZoneInfo(timezone or "UTC")).date()
-            balance = await session.scalar(
-                select(func.coalesce(func.sum(SparkEntry.amount), 0)).where(
-                    SparkEntry.user_id == user_id
-                )
-            )
+            today = await today_for(session, user_id, self._clock())
+            balance = await balance_of(session, user_id)
             earned = await _earned_on(session, user_id, today)
-        return SparkSummary(int(balance or 0), earned, DAILY_CAP)
+        return SparkSummary(balance, earned, DAILY_CAP)

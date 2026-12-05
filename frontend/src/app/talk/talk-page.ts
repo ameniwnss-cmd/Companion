@@ -11,6 +11,7 @@ import { Room } from './room';
     <app-room-scene />
     <main class="relative z-1 grid min-h-[calc(100dvh-5rem)] grid-cols-[minmax(0,1fr)]">
       @if (configured) {
+        <h1 class="sr-only">My room</h1>
         <app-room />
       } @else {
         <section app-card class="m-4 grid max-w-md gap-2 place-self-center p-6 text-center">

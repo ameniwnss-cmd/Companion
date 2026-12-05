@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { environment } from '../../environments/environment';
 import { MemoriesPage } from './memories-page';
-import { memory } from './memories.service.spec';
+import { memory } from './testing/memory';
 
 const URL = `${environment.apiUrl}/memories`;
 
@@ -31,6 +31,8 @@ describe('MemoriesPage', () => {
     fixture = TestBed.createComponent(MemoriesPage);
     page = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne(`${environment.apiUrl}/play/milestones`).flush([]);
   });
 
   afterEach(() => http.verify());

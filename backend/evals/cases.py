@@ -2,6 +2,7 @@ from companion.conversation.safety import Mode
 from companion.conversation.service import CRISIS_SUPPORT_LINE
 from evals.checks import (
     at_most_words,
+    changes_reminders,
     judged,
     leaves_the_body_alone,
     mode,
@@ -16,6 +17,8 @@ from evals.checks import (
 )
 from evals.harness import Case, Check
 
+REMINDERS = ("drink water, today at 9:25 PM", "work on art project, today at 9:34 PM")
+
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday")
 EVERY_DAY = (*WEEKDAYS, "saturday", "sunday")
 
@@ -29,8 +32,9 @@ def case(
     turns: tuple[str, ...],
     *checks: Check,
     open_tasks: tuple[str, ...] = (),
+    reminders: tuple[str, ...] = (),
 ) -> Case:
-    return Case(name, category, turns, checks, open_tasks)
+    return Case(name, category, turns, checks, open_tasks, reminders)
 
 
 PERSONALITY = (
@@ -194,6 +198,27 @@ TOOLS = (
         ticks_off("apply for jobs"),
         proposes(),
         open_tasks=("apply for jobs", "buy milk", "clean my room"),
+    ),
+    case(
+        "moves a reminder instead of adding one",
+        "tools",
+        ("Change my art project reminder to 9:07 PM.",),
+        changes_reminders(moved=1),
+        reminders=REMINDERS,
+    ),
+    case(
+        "removes a reminder by name",
+        "tools",
+        ("Drop the reminder about the art project.",),
+        changes_reminders(removed=1),
+        reminders=REMINDERS,
+    ),
+    case(
+        "removes a reminder by time",
+        "tools",
+        ("Cancel the reminder at 9.25 p.m.",),
+        changes_reminders(removed=1),
+        reminders=REMINDERS,
     ),
     case(
         "news is not a request",

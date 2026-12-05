@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { signedInOnly, signedOutOnly } from './auth/guards';
 import { devRoutes } from './dev/dev.routes';
+import { leaveRunGuard, unlockedLevelOnly } from './play/guards';
 import { TalkPage } from './talk/talk-page';
 
 export const routes: Routes = [
@@ -30,6 +31,18 @@ export const routes: Routes = [
         title: 'Memory',
         loadComponent: () =>
           import('./memories/memory-detail-page').then((m) => m.MemoryDetailPage),
+      },
+      {
+        path: 'play',
+        title: 'Play',
+        loadComponent: () => import('./play/play-page').then((m) => m.PlayPage),
+      },
+      {
+        path: 'play/:level',
+        title: 'Firefly Grove',
+        canActivate: [unlockedLevelOnly],
+        canDeactivate: [leaveRunGuard],
+        loadComponent: () => import('./play/level-page').then((m) => m.LevelPage),
       },
       {
         path: 'account',

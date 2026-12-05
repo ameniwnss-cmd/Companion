@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   inject,
   output,
   signal,
@@ -12,6 +11,7 @@ import { CompanionSession } from '../session/companion-session';
 import { HandsFree } from '../session/hands-free';
 import { PendingItem } from '../session/protocol';
 import { PushToTalk } from '../session/push-to-talk';
+import { voiceState, whenPlansChange } from '../session/voice-state';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { HoldToTalk } from '../ui/hold-to-talk';
@@ -20,7 +20,7 @@ import { AudioPlayer } from '../voice/audio-player';
 import { Recorder } from '../voice/recorder';
 import { Captions } from './captions';
 import { PendingCard } from './pending-card';
-import { ticksOff } from './ticks-off';
+import { doneWords } from './action-words';
 
 const HINTS: Record<OrbState, string> = {
   idle: 'Hold the button, or the space bar, and talk',
@@ -52,19 +52,13 @@ export class Conversation {
 
   readonly plansChanged = output();
 
-  protected readonly orbState = computed<OrbState>(() => {
-    const state = this.session.state();
-    if (state === 'closed') {
-      return 'offline';
-    }
-    if (this.talk.recording() || this.handsFree.hearing()) {
-      return 'listening';
-    }
-    if (this.player.playing() || state === 'speaking') {
-      return 'speaking';
-    }
-    return state === 'thinking' ? 'thinking' : 'idle';
-  });
+  protected readonly orbState = computed(() =>
+    voiceState(
+      this.session,
+      this.talk.recording() || this.handsFree.hearing(),
+      this.player.playing(),
+    ),
+  );
 
   protected readonly hint = computed(() => {
     const state = this.orbState();
@@ -83,14 +77,7 @@ export class Conversation {
   });
 
   constructor() {
-    let seen = 0;
-    effect(() => {
-      const version = this.session.plansVersion();
-      if (version > seen) {
-        seen = version;
-        this.plansChanged.emit();
-      }
-    });
+    whenPlansChange(this.session, () => this.plansChanged.emit());
   }
 
   protected readonly level = (): number => {
@@ -101,8 +88,7 @@ export class Conversation {
   };
 
   protected savedLabel(items: readonly PendingItem[]): string {
-    const done = ticksOff(items) ? 'Ticked off' : 'Saved';
-    return items.length === 1 ? done : `${done} all ${items.length}`;
+    return doneWords(items);
   }
 
   protected dismissSaved(id: number): void {

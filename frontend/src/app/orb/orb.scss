@@ -215,3 +215,8 @@
     animation-play-state: paused;
   }
 }
+
+:host(.still),
+:host(.still) * {
+  animation-play-state: paused;
+}

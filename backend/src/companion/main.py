@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from companion import __version__
 from companion.accounts.service import AccountsService
 from companion.actions.service import ActionService, utc_now
-from companion.api import auth, health, memories, plans, sparks, ws
+from companion.api import auth, health, interruptions, memories, plans, play, sparks, ws
 from companion.api.origin import reject_foreign_writes
 from companion.config import Settings, get_settings
 from companion.conversation.personality import Personality
@@ -27,6 +27,8 @@ from companion.log_config import configure_logging
 from companion.memory.service import MemoryService
 from companion.performance import disable_power_throttling
 from companion.plans.service import PlansService
+from companion.play.interruptions import InterruptionService
+from companion.play.service import PlayService
 from companion.realtime.hub import ConnectionHub
 from companion.realtime.reminders import ReminderDispatcher
 from companion.sparks.service import SparksService
@@ -57,6 +59,8 @@ def create_app(
         app.state.actions = ActionService(sessions)
         app.state.plans = PlansService(sessions)
         app.state.sparks = SparksService(sessions, clock=utc_now)
+        app.state.play = PlayService(sessions, clock=utc_now)
+        app.state.interruptions = InterruptionService(sessions)
         app.state.hub = hub
         app.state.reminders = ReminderDispatcher(sessions, hub)
 
@@ -97,7 +101,7 @@ def create_app(
         allow_headers=["*"],
     )
 
-    for module in (health, auth, plans, memories, sparks, ws):
+    for module in (health, auth, plans, memories, sparks, play, interruptions, ws):
         app.include_router(module.router)
     return app
 

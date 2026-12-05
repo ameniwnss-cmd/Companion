@@ -1,5 +1,12 @@
 import { TestBed } from '@angular/core/testing';
-import { CompanionSession, SOCKET_FACTORY, sessionUrl } from './companion-session';
+import { LEAVE } from '../auth/auth.service';
+import {
+  CONNECTION_LOST,
+  CompanionSession,
+  SIGNED_OUT,
+  SOCKET_FACTORY,
+  sessionUrl,
+} from './companion-session';
 import { AudioPlayer } from '../voice/audio-player';
 import { FakePlayer, FakeSocket } from './testing/fakes';
 
@@ -7,15 +14,18 @@ describe('CompanionSession', () => {
   let socket: FakeSocket;
   let chat: CompanionSession;
   let player: FakePlayer;
+  let left: number;
 
   beforeEach(() => {
     socket = new FakeSocket();
     player = new FakePlayer();
+    left = 0;
     TestBed.configureTestingModule({
       providers: [
         CompanionSession,
         { provide: SOCKET_FACTORY, useValue: socket.factory },
         { provide: AudioPlayer, useValue: player },
+        { provide: LEAVE, useValue: () => left++ },
       ],
     });
     chat = TestBed.inject(CompanionSession);
@@ -74,17 +84,61 @@ describe('CompanionSession', () => {
     ]);
   });
 
-  it('explains how to fix a lost connection and stops sending', () => {
+  it('says the connection is lost and stops sending', () => {
     socket.fail();
     chat.send('anyone there?');
 
     expect(chat.state()).toBe('closed');
     expect(chat.canSend()).toBe(false);
-    expect(chat.entries()[0]).toMatchObject({
-      from: 'system',
-      text: expect.stringContaining('Is the backend running?'),
-    });
+    expect(chat.entries()).toEqual([{ id: 0, from: 'system', text: CONNECTION_LOST }]);
     expect(socket.sent).toEqual([]);
+  });
+
+  it('reconnects by itself, waiting longer after each failure', () => {
+    vi.useFakeTimers();
+    socket.fail();
+    vi.advanceTimersByTime(1000);
+    expect(socket.connections).toBe(2);
+    socket.fail();
+    vi.advanceTimersByTime(1000);
+    expect(socket.connections).toBe(2);
+    vi.advanceTimersByTime(1000);
+    expect(socket.connections).toBe(3);
+
+    socket.open();
+
+    expect(chat.state()).toBe('idle');
+    expect(chat.entries()).toEqual([]);
+    vi.useRealTimers();
+  });
+
+  it('goes to the welcome page instead of reconnecting once signed out', () => {
+    vi.useFakeTimers();
+
+    socket.closeWith(SIGNED_OUT);
+    vi.advanceTimersByTime(60_000);
+
+    expect(socket.connections).toBe(1);
+    expect(left).toBe(1);
+    vi.useRealTimers();
+  });
+
+  it('sends what happened in the game just ahead of the recording', () => {
+    const game = {
+      type: 'game_context' as const,
+      level: 1,
+      screen: 'playing' as const,
+      hearts: 4,
+      orbs: 2,
+      total_orbs: 16,
+      seconds: 9,
+      recent: ['hurt' as const],
+    };
+    const recording = new Blob(['audio']);
+
+    chat.sendRecording(recording, game);
+
+    expect(socket.sent).toEqual([game, recording]);
   });
 
   it('shows a proposed action as a pending card, then updates it when resolved', () => {
@@ -159,7 +213,13 @@ describe('CompanionSession', () => {
 
     socket.emit({ type: 'action_resolved', id: 'a1', status: 'confirmed' });
     socket.emit({ type: 'action_resolved', id: 'a1', status: 'undone' });
-    socket.emit({ type: 'reminder_due', id: 'r1', title: 'water', text: 'Drink water.' });
+    socket.emit({
+      type: 'reminder_due',
+      quiet: false,
+      id: 'r1',
+      title: 'water',
+      text: 'Drink water.',
+    });
 
     expect(chat.plansVersion()).toBe(3);
   });
@@ -187,12 +247,15 @@ describe('CompanionSession', () => {
   it('shows due reminders', () => {
     socket.emit({
       type: 'reminder_due',
+      quiet: false,
       id: 'r1',
       title: 'call mom',
       text: 'Hey, reminder: call mom.',
     });
 
-    expect(chat.entries()).toEqual([{ id: 0, from: 'reminder', text: 'Hey, reminder: call mom.' }]);
+    expect(chat.entries()).toEqual([
+      { id: 0, from: 'reminder', quiet: false, text: 'Hey, reminder: call mom.' },
+    ]);
   });
 
   it('tells the backend the user time zone', () => {

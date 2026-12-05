@@ -63,3 +63,89 @@ test('signing out closes the room to visitors', async ({ page }) => {
   await page.goto('/diary');
   await expect(page).toHaveURL(/\/welcome\?returnUrl=%2Fdiary$/);
 });
+
+test('finished quests open a level, and the milestones reach the diary', async ({ page }) => {
+  await signUp(page, 'Katherine');
+  await page.getByRole('link', { name: 'Play', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Unlock for 4 Sparks' })).toBeDisabled();
+
+  await page.getByRole('link', { name: 'Quest log', exact: true }).click();
+  for (const title of ['Water the plants', 'Read a page']) {
+    await page.getByRole('button', { name: 'New quest' }).click();
+    await page.getByLabel('Quest', { exact: true }).fill(title);
+    await page.getByRole('button', { name: 'Add quest' }).click();
+    await page.getByRole('checkbox', { name: title }).check();
+  }
+  await expect(page.getByTestId('sparks')).toContainText('4 Sparks');
+
+  await page.getByRole('link', { name: 'Play', exact: true }).click();
+  await page.getByRole('button', { name: 'Unlock for 4 Sparks' }).click();
+  await page.getByRole('button', { name: 'Unlock', exact: true }).click();
+  await expect(page.getByTestId('sparks')).toContainText('0 Sparks');
+
+  await page.locator('app-level-card').nth(1).getByRole('link', { name: 'Play' }).click();
+  await expect(page.getByRole('img', { name: 'Game: Firefly Hollow' })).toBeVisible();
+  await page.keyboard.down('ArrowRight');
+  await page.waitForTimeout(500);
+  await page.keyboard.up('ArrowRight');
+  await page.keyboard.down('KeyT');
+  await page.waitForTimeout(1500);
+  await page.keyboard.up('KeyT');
+  await expect(page.getByTestId('caption-you')).toContainText('Remind me to stretch');
+  await page.getByTestId('pending-action').getByRole('button', { name: 'Cancel' }).click();
+
+  await page.keyboard.press('KeyP');
+  await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Levels' }).click();
+  await page.getByRole('button', { name: 'Leave' }).click();
+  await expect(page).toHaveURL(/\/play$/);
+
+  await page.goto('/play/3');
+  await expect(page).toHaveURL(/\/play$/);
+
+  await page.evaluate(async () => {
+    await fetch('http://localhost:8100/api/play/levels/1/finish', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ time_ms: 41300, stars: 2, score: 900, golden: false }),
+    });
+  });
+  await page.getByRole('link', { name: 'Diary', exact: true }).click();
+  await expect(page.locator('app-milestone-card')).toContainText([
+    'Cleared Mossy Path',
+    'Unlocked Firefly Hollow',
+  ]);
+});
+
+test('something timed interrupts the game and can be delayed', async ({ page }) => {
+  await signUp(page, 'Barbara');
+  await page.getByRole('link', { name: 'Account' }).click();
+  await page.getByLabel('From').fill('00:00');
+  await page.getByLabel('Until').fill('00:01');
+  await page.getByRole('button', { name: 'Save quiet hours' }).click();
+  await expect(page.getByText('Quiet hours saved.')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Play', exact: true }).click();
+  await page.locator('app-level-card').first().getByRole('link', { name: 'Play' }).click();
+  await expect(page.getByRole('img', { name: /^Game:/ })).toBeVisible();
+  await page.evaluate(async () => {
+    await fetch('http://localhost:8100/api/tasks', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Call mum',
+        due_at: new Date(Date.now() + 2000).toISOString(),
+      }),
+    });
+  });
+  await page.waitForTimeout(2500);
+  await page.keyboard.press('KeyP');
+
+  await expect(page.getByRole('heading', { name: "It's time" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('app-due-card')).toContainText('Call mum');
+  await page.getByRole('button', { name: '5 min', exact: true }).click();
+  await expect(page.getByText("I'll ask again in 5 minutes.")).toBeVisible();
+});

@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 
 import pytest
 
+from companion.actions.choosing import ReminderChoice
 from companion.actions.service import (
     UNCLEAR_DETAILS,
     Proposal,
@@ -38,7 +39,10 @@ class FakeActions:
     undone: list[uuid.UUID] = field(default_factory=list)
     open: list[str] = field(default_factory=list)
 
-    async def propose(self, calls: Sequence[ToolCall]) -> Proposal | Rejection:
+    async def choose(self, choice: ReminderChoice, said: str) -> Proposal | Rejection | None:
+        return None
+
+    async def propose(self, calls: Sequence[ToolCall], said: str = "") -> Proposal | Rejection:
         self.proposed.extend(calls)
         if isinstance(self.outcome, Proposal):
             self.pending_id = self.outcome.action_id
@@ -60,6 +64,9 @@ class FakeActions:
         self.undone.append(action_id)
         self.saved_id = None
         return Resolution(action_id, ActionStatus.UNDONE, "undone")
+
+    async def upcoming_reminders(self) -> list[str]:
+        return []
 
     async def open_tasks(self) -> list[str]:
         return self.open

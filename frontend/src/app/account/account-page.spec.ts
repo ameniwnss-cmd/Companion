@@ -49,6 +49,8 @@ describe('AccountPage', () => {
     fixture = TestBed.createComponent(AccountPage);
     page = fixture.nativeElement as HTMLElement;
     await settle();
+    http.expectOne(`${API}/account/quiet-hours`).flush({ start: null, end: null });
+    await settle();
   });
 
   afterEach(() => http.verify());
@@ -87,6 +89,27 @@ describe('AccountPage', () => {
     await settle();
 
     expect(page.textContent).toContain('Password changed.');
+  });
+
+  it('saves quiet hours only when both ends are given and differ', async () => {
+    await type('#quiet-start', '22:00');
+    await submit('Quiet hours');
+    await settle();
+    expect(page.textContent).toContain('Set both times, or neither.');
+
+    await type('#quiet-end', '22:00');
+    await submit('Quiet hours');
+    await settle();
+    expect(page.textContent).toContain('The two times must differ.');
+
+    await type('#quiet-end', '07:00');
+    await submit('Quiet hours');
+    const request = http.expectOne({ method: 'PUT', url: `${API}/account/quiet-hours` });
+    expect(request.request.body).toEqual({ start: '22:00', end: '07:00' });
+    request.flush(request.request.body);
+    await settle();
+
+    expect(page.textContent).toContain('Quiet hours saved.');
   });
 
   it('deletes the account only after a password and a confirmation', async () => {

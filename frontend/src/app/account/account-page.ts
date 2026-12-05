@@ -6,10 +6,11 @@ import { Card } from '../ui/card';
 import { DeleteAccount } from './delete-account';
 import { DetailsForm } from './details-form';
 import { PasswordForm } from './password-form';
+import { QuietHoursForm } from './quiet-hours-form';
 
 @Component({
   selector: 'app-account-page',
-  imports: [MenuPage, Button, Card, DeleteAccount, DetailsForm, PasswordForm],
+  imports: [MenuPage, Button, Card, DeleteAccount, DetailsForm, PasswordForm, QuietHoursForm],
   template: `
     <app-menu-page
       eyebrow="WHO LIVES HERE"
@@ -26,6 +27,10 @@ import { PasswordForm } from './password-form';
         <section app-card tone="plain" class="p-4" aria-labelledby="password-heading">
           <h2 id="password-heading" class="mb-3 text-lg font-bold">Password</h2>
           <app-password-form />
+        </section>
+        <section app-card tone="plain" class="p-4 md:col-span-2" aria-labelledby="quiet-heading">
+          <h2 id="quiet-heading" class="mb-3 text-lg font-bold">Quiet hours</h2>
+          <app-quiet-hours-form />
         </section>
         <section app-card tone="blush" class="p-4 md:col-span-2" aria-labelledby="delete-heading">
           <h2 id="delete-heading" class="mb-3 text-lg font-bold">Delete my data</h2>

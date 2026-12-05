@@ -12,6 +12,7 @@ import { ConfirmDialog } from '../ui/confirm-dialog';
 import { Empty } from '../ui/empty';
 import { Filter, FilterOption } from '../ui/filter';
 import { Icon } from '../ui/icon';
+import { GameMilestones } from './game-milestones';
 import { MemoriesService } from './memories.service';
 import { MEMORY_KINDS, Memory, MemoryKind } from './memory';
 import { MemoryCard } from './memory-card';
@@ -20,7 +21,7 @@ type KindFilter = MemoryKind | 'all';
 
 @Component({
   selector: 'app-memories-page',
-  imports: [MenuPage, Button, ConfirmDialog, Empty, Filter, Icon, MemoryCard],
+  imports: [MenuPage, Button, ConfirmDialog, Empty, Filter, Icon, MemoryCard, GameMilestones],
   templateUrl: './memories-page.html',
   providers: [MemoriesService],
   changeDetection: ChangeDetectionStrategy.OnPush,

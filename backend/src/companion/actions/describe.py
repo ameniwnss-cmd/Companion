@@ -52,16 +52,27 @@ def days_phrase(days: Collection[Weekday | str]) -> str:
     return "every " + spoken_list([day.value.capitalize() for day in in_week_order(chosen)])
 
 
+def reminder_time(moment: datetime, days: Collection[str] | None, now: datetime) -> str:
+    if days:
+        return f"{days_phrase(days)} at {spoken_clock(moment.astimezone(now.tzinfo))}"
+    return spoken_time(moment, now)
+
+
 def describe(kind: ActionKind, payload: dict[str, Any], now: datetime) -> str:
     match kind:
         case ActionKind.REMINDER:
             remind_at = datetime.fromisoformat(payload["remind_at"])
-            if payload.get("repeat_days"):
-                local = remind_at.astimezone(now.tzinfo)
-                when = f"{days_phrase(payload['repeat_days'])} at {spoken_clock(local)}"
-            else:
-                when = spoken_time(remind_at, now)
+            when = reminder_time(remind_at, payload.get("repeat_days"), now)
             return f"a reminder to {payload['title']}, {when}"
+        case ActionKind.CANCEL_REMINDER:
+            remind_at = datetime.fromisoformat(payload["remind_at"])
+            when = reminder_time(remind_at, payload.get("repeat_days"), now)
+            return f"{payload['title']}, {when}"
+        case ActionKind.MOVE_REMINDER:
+            days = payload.get("repeat_days")
+            old = reminder_time(datetime.fromisoformat(payload["from"]), days, now)
+            new = reminder_time(datetime.fromisoformat(payload["remind_at"]), days, now)
+            return f"{payload['title']}, from {old} to {new}"
         case ActionKind.TASK:
             task = f"a task: {payload['title']}"
             if payload.get("repeat_days"):

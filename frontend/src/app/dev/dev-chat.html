@@ -12,7 +12,7 @@
         @case ('action') {
           <li class="entry action" [class]="entry.status" data-testid="action-card">
             @for (item of entry.items; track $index) {
-              <p class="kind">{{ kindLabels[item.kind] }}</p>
+              <p class="kind">{{ words[item.kind].label }}</p>
               <p class="text">{{ item.summary }}</p>
             }
             @if (entry.status === 'pending') {

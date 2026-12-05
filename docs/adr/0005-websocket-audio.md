@@ -23,6 +23,8 @@ actions) and binary audio frames:
   earlier version voiced every sentence separately and sounded choppy, and voicing the whole
   reply at once made the user wait for the full synthesis.
 - **States:** `thinking`, `speaking` and `idle` status events drive the interface.
+- **Reconnecting:** the browser reconnects a lost socket by itself, waiting 1 second and then
+  twice as long each time, up to 10 seconds. A socket closed for being signed out is not retried.
 
 Memory extraction is deferred until the reply has been spoken, so it never competes with speech
 synthesis for the CPU. The voice model is loaded and warmed up when the server starts.

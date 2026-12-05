@@ -116,7 +116,7 @@ describe('DevChat', () => {
     await fixture.whenStable();
 
     const card = page.querySelector('[data-testid="action-card"]') as HTMLElement;
-    expect(card.textContent).toContain('Reminder');
+    expect(card.textContent).toContain('New reminder');
     expect(card.textContent).toContain('call mom at 6');
 
     const [save] = Array.from(card.querySelectorAll('button'));

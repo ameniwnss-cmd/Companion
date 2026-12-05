@@ -7,7 +7,7 @@ import {
   output,
   viewChild,
 } from '@angular/core';
-import { Button } from './button';
+import { Button, ButtonVariant } from './button';
 
 let nextId = 0;
 
@@ -28,7 +28,7 @@ let nextId = 0;
         </button>
         <button
           app-button
-          variant="danger"
+          [variant]="confirmVariant()"
           type="button"
           data-action="confirm"
           (click)="confirmed.emit()"
@@ -43,6 +43,7 @@ let nextId = 0;
 export class ConfirmDialog {
   readonly heading = input.required<string>();
   readonly confirmLabel = input('Delete');
+  readonly confirmVariant = input<ButtonVariant>('danger');
   readonly confirmed = output();
   readonly cancelled = output();
 

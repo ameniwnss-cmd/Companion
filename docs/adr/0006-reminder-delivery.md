@@ -24,6 +24,8 @@ talks over the user or itself. The reminder is added to the conversation history
 reply knows it was said. A repeating reminder is moved to its next day instead of being marked
 delivered.
 
+Quiet hours and open games change delivery; see [ADR 0013](0013-interruptions.md).
+
 Times are parsed deterministically by our own small parser (`actions/when.py`), not by the
 language model, and stored in UTC. They are interpreted in the user's timezone, which the client
 sends when it connects.

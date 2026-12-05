@@ -12,6 +12,7 @@ function isTyping(target: EventTarget | null): boolean {
     '(pointerleave)': 'holdEnd.emit()',
     '(window:keydown)': 'onKeyDown($event)',
     '(window:keyup)': 'onKeyUp($event)',
+    '(window:blur)': 'holdEnd.emit()',
     class: 'touch-none',
   },
 })

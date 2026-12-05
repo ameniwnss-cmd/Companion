@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { environment } from '../../environments/environment';
 import { MemoryDetailPage } from './memory-detail-page';
-import { memory } from './memories.service.spec';
+import { memory } from './testing/memory';
 
 const URL = `${environment.apiUrl}/memories/m1`;
 

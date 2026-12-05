@@ -90,6 +90,35 @@ class AddTasksAndRemindersArgs(_Args):
     )
 
 
+class ReminderRefArgs(_Args):
+    title: ShortText = Field(description="Its title, copied from their upcoming reminders.")
+    at: str | None = Field(
+        default=None,
+        description="Its current time, copied from their upcoming reminders.",
+    )
+
+
+class CancelReminderArgs(ReminderRefArgs):
+    pass
+
+
+class MoveReminderArgs(ReminderRefArgs):
+    to: str = Field(min_length=1, description="The new time, exactly as the user said it.")
+
+
+class ChangeRemindersArgs(_Args):
+    cancel: list[CancelReminderArgs] = Field(
+        default_factory=list,
+        max_length=MAX_ITEMS_PER_LIST,
+        description="Every existing reminder the user wants removed.",
+    )
+    move: list[MoveReminderArgs] = Field(
+        default_factory=list,
+        max_length=MAX_ITEMS_PER_LIST,
+        description="Every existing reminder the user wants at another time.",
+    )
+
+
 class CompleteTaskArgs(_Args):
     title: ShortText
 
@@ -107,14 +136,24 @@ class CompleteTasksArgs(_Args):
 TASKS_AND_REMINDERS = "add_tasks_and_reminders"
 WEEKLY_PLAN = "create_weekly_plan"
 COMPLETE_TASKS = "complete_tasks"
+CHANGE_REMINDERS = "change_reminders"
 
-ItemArgs = CreateTaskArgs | CreateReminderArgs | CreateWeeklyPlanArgs | CompleteTaskArgs
+ItemArgs = (
+    CreateTaskArgs
+    | CreateReminderArgs
+    | CreateWeeklyPlanArgs
+    | CompleteTaskArgs
+    | CancelReminderArgs
+    | MoveReminderArgs
+)
 
 KINDS: dict[type[ItemArgs], ActionKind] = {
     CreateTaskArgs: ActionKind.TASK,
     CreateReminderArgs: ActionKind.REMINDER,
     CreateWeeklyPlanArgs: ActionKind.WEEKLY_PLAN,
     CompleteTaskArgs: ActionKind.COMPLETE_TASK,
+    CancelReminderArgs: ActionKind.CANCEL_REMINDER,
+    MoveReminderArgs: ActionKind.MOVE_REMINDER,
 }
 
 
@@ -131,6 +170,9 @@ def requested_items(call: ToolCall) -> list[ItemArgs]:
     if call.name == COMPLETE_TASKS:
         finished = CompleteTasksArgs.model_validate_json(call.arguments)
         return [CompleteTaskArgs(title=title) for title in finished.titles]
+    if call.name == CHANGE_REMINDERS:
+        changes = ChangeRemindersArgs.model_validate_json(call.arguments)
+        return [*changes.cancel, *changes.move]
     raise UnknownToolError(call.name)
 
 
@@ -176,5 +218,13 @@ TOOLS: tuple[ToolSpec, ...] = (
             "their message into this one call, using the exact titles from their open tasks."
         ),
         parameters=inline_schema(CompleteTasksArgs),
+    ),
+    ToolSpec(
+        name=CHANGE_REMINDERS,
+        description=(
+            "Remove reminders the user already has, or move them to another time. Use this "
+            "instead of adding a new reminder when they want to change one."
+        ),
+        parameters=inline_schema(ChangeRemindersArgs),
     ),
 )

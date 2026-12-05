@@ -199,7 +199,13 @@ describe('Conversation', () => {
     await settle();
     expect(changes).toBe(1);
 
-    socket.emit({ type: 'reminder_due', id: 'r1', title: 'water', text: 'Drink water.' });
+    socket.emit({
+      type: 'reminder_due',
+      quiet: false,
+      id: 'r1',
+      title: 'water',
+      text: 'Drink water.',
+    });
     await settle();
     expect(changes).toBe(2);
   });

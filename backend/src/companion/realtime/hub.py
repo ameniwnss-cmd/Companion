@@ -11,11 +11,13 @@ Sender = Callable[[str], Awaitable[None]]
 class ConnectionHub:
     def __init__(self) -> None:
         self._senders: defaultdict[uuid.UUID, set[Sender]] = defaultdict(set)
+        self._playing: set[Sender] = set()
 
     def connect(self, user_id: uuid.UUID, sender: Sender) -> Callable[[], None]:
         self._senders[user_id].add(sender)
 
         def disconnect() -> None:
+            self._playing.discard(sender)
             senders = self._senders.get(user_id)
             if senders is not None:
                 senders.discard(sender)
@@ -26,6 +28,15 @@ class ConnectionHub:
 
     def connected_users(self) -> set[uuid.UUID]:
         return set(self._senders)
+
+    def set_playing(self, sender: Sender, playing: bool) -> None:
+        if playing:
+            self._playing.add(sender)
+        else:
+            self._playing.discard(sender)
+
+    def playing_users(self) -> set[uuid.UUID]:
+        return {user for user, senders in self._senders.items() if senders & self._playing}
 
     async def send(self, user_id: uuid.UUID, message: str) -> bool:
         delivered = False

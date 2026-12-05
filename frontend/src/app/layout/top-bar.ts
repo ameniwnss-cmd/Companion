@@ -15,6 +15,7 @@ const LINKS: readonly NavLink[] = [
   { path: '/', label: 'My room', icon: 'house', exact: true },
   { path: '/quests', label: 'Quest log', icon: 'quests', exact: false },
   { path: '/diary', label: 'Diary', icon: 'diary', exact: false },
+  { path: '/play', label: 'Play', icon: 'gamepad', exact: false },
   { path: '/account', label: 'Account', icon: 'user', exact: false },
 ];
 

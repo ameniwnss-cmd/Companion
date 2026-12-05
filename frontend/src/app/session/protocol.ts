@@ -1,5 +1,6 @@
 export type Mode = 'normal' | 'supportive' | 'crisis';
-export type ActionKind = 'task' | 'reminder' | 'weekly_plan' | 'complete_task';
+export type ActionKind =
+  'task' | 'reminder' | 'weekly_plan' | 'complete_task' | 'cancel_reminder' | 'move_reminder';
 export type ActionStatus = 'pending' | 'confirmed' | 'cancelled' | 'expired' | 'undone';
 
 export interface UserMessageEvent {
@@ -15,6 +16,32 @@ export interface ResolveActionEvent {
 
 export interface UndoActionEvent {
   type: 'undo_action';
+  id: string;
+}
+
+export type GameMoment = 'stomped' | 'hurt' | 'fell' | 'checkpoint' | 'golden' | 'combo' | 'fever';
+
+export interface GameContextEvent {
+  type: 'game_context';
+  level: number;
+  screen: 'playing' | 'paused' | 'over' | 'complete';
+  hearts: number;
+  orbs: number;
+  total_orbs: number;
+  seconds: number;
+  recent: GameMoment[];
+}
+
+export type DueKind = 'task' | 'reminder';
+
+export interface PlayStateEvent {
+  type: 'play_state';
+  playing: boolean;
+}
+
+export interface AnnounceDueEvent {
+  type: 'announce_due';
+  kind: DueKind;
   id: string;
 }
 
@@ -57,6 +84,7 @@ export interface ReminderDueEvent {
   id: string;
   title: string;
   text: string;
+  quiet: boolean;
 }
 
 export interface ErrorEvent {
@@ -77,6 +105,12 @@ export type ServerEvent =
   | ActionResolvedEvent
   | ReminderDueEvent
   | ErrorEvent;
-export type ClientEvent = UserMessageEvent | ResolveActionEvent | UndoActionEvent;
+export type ClientEvent =
+  | UserMessageEvent
+  | ResolveActionEvent
+  | UndoActionEvent
+  | GameContextEvent
+  | PlayStateEvent
+  | AnnounceDueEvent;
 export type Incoming = ServerEvent | AudioFrame;
 export type Outgoing = ClientEvent | Blob;

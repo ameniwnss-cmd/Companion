@@ -16,3 +16,5 @@ it costs. New decisions get the next number; superseded ones are marked, never d
 | 0009 | [The conversation is voice-only; boards also take taps and typing](0009-taps-and-forms.md) | Accepted |
 | 0010 | [Sparks are earned from finished quests, with limits in code](0010-sparks.md) | Accepted |
 | 0011 | [Local accounts with a session cookie](0011-accounts.md) | Accepted |
+| 0012 | [A small game, with its simulation apart from Angular](0012-firefly-grove.md) | Accepted |
+| 0013 | When the companion may interrupt the game | Accepted |

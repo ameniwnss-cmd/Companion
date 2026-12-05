@@ -39,6 +39,12 @@ repeating task done for today in the user's timezone. A tick-off changes an exis
 of creating one, so it stores the task's previous state, and undo restores that state rather than
 deleting anything.
 
+Removing or moving a reminder (`change_reminders`) follows it too. The system prompt lists the
+upcoming reminders, and code matches the model's title and time against the user's own rows. When
+two reminders share a title and no time picks one, the companion asks which. The user's own words
+("the second one", "keep the 9.28 one") settle this in code, without relying on the model. Nothing changes until
+the yes, and undo restores the removed or moved reminder.
+
 Spoken answers are matched by code, not by the model. The first meaningful word decides
 ("Yes, do it", "Yeah, David" from a mishearing, "no thanks"), and words that change the request
 ("yes but at 7", "ok and also...") turn it into a new request instead.

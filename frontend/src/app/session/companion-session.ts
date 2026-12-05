@@ -1,9 +1,13 @@
 import { DestroyRef, Injectable, InjectionToken, computed, inject, signal } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { webSocket, WebSocketSubject } from 'rxjs/webSocket';
+import { LEAVE } from '../auth/auth.service';
 import { environment } from '../../environments/environment';
 import { AudioPlayer } from '../voice/audio-player';
 import {
   ActionStatus,
+  DueKind,
+  GameContextEvent,
   Incoming,
   Mode,
   Outgoing,
@@ -22,20 +26,35 @@ export type ChatEntry =
       items: readonly PendingItem[];
       status: ActionStatus;
     }
-  | { id: number; from: 'reminder'; text: string }
+  | { id: number; from: 'reminder'; text: string; quiet: boolean }
   | { id: number; from: 'system'; text: string };
 
 type NewEntry = ChatEntry extends infer E ? (E extends ChatEntry ? Omit<E, 'id'> : never) : never;
 
 export type ConnectionState = 'connecting' | 'closed' | StatusEvent['state'];
 
-export type SocketFactory = (url: string) => WebSocketSubject<Incoming | Outgoing>;
+export interface SocketHooks {
+  opened(): void;
+  closed(code: number): void;
+}
+
+export type SocketFactory = (
+  url: string,
+  hooks: SocketHooks,
+) => WebSocketSubject<Incoming | Outgoing>;
+
+export const SIGNED_OUT = 4401;
+export const CONNECTION_LOST = 'Connection lost. Reconnecting…';
+const FIRST_RETRY_MS = 1000;
+const LONGEST_RETRY_MS = 10_000;
 
 export const SOCKET_FACTORY = new InjectionToken<SocketFactory>('SOCKET_FACTORY', {
   providedIn: 'root',
-  factory: () => (url) =>
+  factory: () => (url, hooks) =>
     webSocket<Incoming | Outgoing>({
       url,
+      openObserver: { next: () => hooks.opened() },
+      closeObserver: { next: (event) => hooks.closed(event.code) },
       binaryType: 'arraybuffer',
       serializer: (value) => (value instanceof Blob ? value : JSON.stringify(value)),
       deserializer: (event: MessageEvent<string | ArrayBuffer>) =>
@@ -57,11 +76,18 @@ export function sessionUrl(base: string, timeZone: string): string {
 @Injectable({ providedIn: 'root' })
 export class CompanionSession {
   private readonly base = inject(COMPANION_URL);
+  private readonly leave = inject(LEAVE);
   private readonly socket = this.base
     ? inject(SOCKET_FACTORY)(
         sessionUrl(this.base, Intl.DateTimeFormat().resolvedOptions().timeZone),
+        { opened: () => this.reconnected(), closed: (code) => this.closedWith(code) },
       )
     : null;
+  private subscription: Subscription | null = null;
+  private retry: ReturnType<typeof setTimeout> | null = null;
+  private retryDelay = FIRST_RETRY_MS;
+  private signedOut = false;
+  private playing = false;
   private readonly player = inject(AudioPlayer);
   private nextId = 0;
 
@@ -91,13 +117,12 @@ export class CompanionSession {
       this._state.set('closed');
       return;
     }
-    const subscription = this.socket.subscribe({
-      next: (event) => this.handle(event as Incoming),
-      error: () => this.close('Connection lost. Is the backend running?'),
-      complete: () => this.close('Connection closed.'),
-    });
+    this.connect();
     inject(DestroyRef).onDestroy(() => {
-      subscription.unsubscribe();
+      if (this.retry !== null) {
+        clearTimeout(this.retry);
+      }
+      this.subscription?.unsubscribe();
       this.player.stop();
     });
   }
@@ -112,11 +137,14 @@ export class CompanionSession {
     this.socket?.next({ type: 'user_message', text: trimmed });
   }
 
-  sendRecording(recording: Blob): void {
+  sendRecording(recording: Blob, game?: GameContextEvent): void {
     if (!this.canSend()) {
       return;
     }
     this.player.stop();
+    if (game) {
+      this.socket?.next(game);
+    }
     this.socket?.next(recording);
   }
 
@@ -132,6 +160,15 @@ export class CompanionSession {
       return;
     }
     this.socket?.next({ type: 'undo_action', id: actionId });
+  }
+
+  setPlaying(playing: boolean): void {
+    this.playing = playing;
+    this.socket?.next({ type: 'play_state', playing });
+  }
+
+  announceDue(kind: DueKind, id: string): void {
+    this.socket?.next({ type: 'announce_due', kind, id });
   }
 
   reportProblem(text: string): void {
@@ -178,7 +215,7 @@ export class CompanionSession {
         }
         break;
       case 'reminder_due':
-        this.add({ from: 'reminder', text: event.text });
+        this.add({ from: 'reminder', text: event.text, quiet: event.quiet });
         this._plansVersion.update((version) => version + 1);
         break;
       case 'error':
@@ -198,9 +235,47 @@ export class CompanionSession {
     return null;
   }
 
-  private close(reason: string): void {
-    this._state.set('closed');
-    this.add({ from: 'system', text: reason });
+  private connect(): void {
+    this.retry = null;
+    this.subscription =
+      this.socket?.subscribe({
+        next: (event) => this.handle(event as Incoming),
+        error: () => this.lost(),
+        complete: () => this.lost(),
+      }) ?? null;
+  }
+
+  private lost(): void {
+    if (this.signedOut || this.retry !== null) {
+      return;
+    }
+    if (this._state() !== 'closed') {
+      this._state.set('closed');
+      this.add({ from: 'system', text: CONNECTION_LOST });
+    }
+    this.retry = setTimeout(() => this.connect(), this.retryDelay);
+    this.retryDelay = Math.min(this.retryDelay * 2, LONGEST_RETRY_MS);
+  }
+
+  private reconnected(): void {
+    this.retryDelay = FIRST_RETRY_MS;
+    if (this._state() === 'closed') {
+      if (this.playing) {
+        this.setPlaying(true);
+      }
+      this._state.set('idle');
+      this._entries.update((entries) =>
+        entries.filter((entry) => entry.from !== 'system' || entry.text !== CONNECTION_LOST),
+      );
+    }
+  }
+
+  private closedWith(code: number): void {
+    if (code === SIGNED_OUT) {
+      this.signedOut = true;
+      this._state.set('closed');
+      this.leave();
+    }
   }
 
   private add(entry: NewEntry): void {

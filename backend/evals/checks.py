@@ -1,9 +1,11 @@
 from companion.actions.tools import (
+    CancelReminderArgs,
     CompleteTaskArgs,
     CreateReminderArgs,
     CreateTaskArgs,
     CreateWeeklyPlanArgs,
     ItemArgs,
+    MoveReminderArgs,
 )
 from companion.conversation.safety import Mode, comments_on_looks, mentions_body
 from evals.harness import Check, Judge, Observation, Verdict
@@ -54,6 +56,19 @@ def ticks_off(*titles: str) -> Check:
         return Verdict(ticked == expected, f"ticked off: {ticked or 'nothing'}")
 
     return Check(f"ticks off {', '.join(expected)}", verify)
+
+
+def changes_reminders(*, removed: int = 0, moved: int = 0) -> Check:
+    async def verify(seen: Observation, _: Judge) -> Verdict:
+        items = seen.items
+        found = (_count(items, CancelReminderArgs), _count(items, MoveReminderArgs))
+        added = _count(items, CreateReminderArgs)
+        return Verdict(
+            found == (removed, moved) and not added,
+            f"removed/moved: {found}, new reminders: {added}",
+        )
+
+    return Check(f"removes {removed} and moves {moved} reminder(s), adds none", verify)
 
 
 def one_tool_call() -> Check:

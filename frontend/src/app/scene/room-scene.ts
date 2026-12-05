@@ -40,11 +40,16 @@ const LEAVES = Array.from({ length: 7 }, (_, i) => ({
     }
   `,
   styleUrl: './room-scene.scss',
-  host: { 'aria-hidden': 'true', '[class.decorative]': 'decorative()' },
+  host: {
+    'aria-hidden': 'true',
+    '[class.decorative]': 'decorative()',
+    '[class.still]': 'still()',
+  },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RoomScene {
   readonly decorative = input(false, { transform: booleanAttribute });
+  readonly still = input(false, { transform: booleanAttribute });
   protected readonly fireflies = FIREFLIES;
   protected readonly leaves = LEAVES;
 }

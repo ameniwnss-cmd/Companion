@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 
 from pydantic import BaseModel, ValidationError
 
+from companion.actions.choosing import ReminderChoice
 from companion.actions.service import (
     UNCLEAR_DETAILS,
     Proposal,
@@ -99,14 +100,19 @@ class Case:
     turns: tuple[str, ...]
     checks: tuple[Check, ...]
     open_tasks: tuple[str, ...] = ()
+    reminders: tuple[str, ...] = ()
 
 
 @dataclass
 class RecordingActions:
     calls: list[ToolCall] = field(default_factory=list)
     open: tuple[str, ...] = ()
+    upcoming: tuple[str, ...] = ()
 
-    async def propose(self, calls: Sequence[ToolCall]) -> Proposal | Rejection:
+    async def choose(self, choice: ReminderChoice, said: str) -> Proposal | Rejection | None:
+        return None
+
+    async def propose(self, calls: Sequence[ToolCall], said: str = "") -> Proposal | Rejection:
         self.calls.extend(calls)
         items: list[ProposedItem] = []
         for call in calls:
@@ -131,6 +137,9 @@ class RecordingActions:
     async def undo(self, action_id: uuid.UUID) -> Resolution:
         return Resolution(action_id, ActionStatus.UNDONE, "")
 
+    async def upcoming_reminders(self) -> list[str]:
+        return list(self.upcoming)
+
     async def open_tasks(self) -> list[str]:
         return list(self.open)
 
@@ -148,7 +157,7 @@ class CaseResult:
 
 
 async def _converse(case: Case, llm: LLMProvider, personality: Personality) -> Observation:
-    actions = RecordingActions(open=case.open_tasks)
+    actions = RecordingActions(open=case.open_tasks, upcoming=case.reminders)
     conversation = Conversation(llm, personality, actions)
     observation: Observation | None = None
     for said in case.turns:

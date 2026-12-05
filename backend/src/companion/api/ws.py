@@ -3,6 +3,7 @@ import json
 import logging
 import time
 import uuid
+from collections.abc import Callable
 from functools import partial
 from typing import Annotated, Literal
 
@@ -13,12 +14,14 @@ from companion.accounts.service import AccountsService
 from companion.actions.service import ActionNotFoundError, Resolution, UserActions
 from companion.api.origin import allowed_origin
 from companion.api.session import SESSION_COOKIE
+from companion.conversation.game import GameContext, describe
 from companion.conversation.safety import Mode
 from companion.conversation.service import MAX_USER_TEXT, Conversation, Turn
 from companion.db.models import ActionKind, ActionStatus
 from companion.llm import LLMError, RateLimitedError
 from companion.memory.extract import extract_memories
 from companion.memory.service import UserMemory
+from companion.play.interruptions import InterruptionService, ItemKind, NotDueError
 from companion.speech.stt import SpeechError, SpeechToText
 from companion.speech.tts import TextToSpeech, speech_clips
 from companion.users import update_timezone, valid_timezone
@@ -51,9 +54,19 @@ class UndoAction(BaseModel):
     id: uuid.UUID
 
 
-ClientEvent = TypeAdapter[UserMessage | ResolveAction | UndoAction](
-    Annotated[UserMessage | ResolveAction | UndoAction, Field(discriminator="type")]
-)
+class PlayState(BaseModel):
+    type: Literal["play_state"]
+    playing: bool
+
+
+class AnnounceDue(BaseModel):
+    type: Literal["announce_due"]
+    kind: ItemKind
+    id: uuid.UUID
+
+
+AnyClientEvent = UserMessage | ResolveAction | UndoAction | GameContext | PlayState | AnnounceDue
+ClientEvent = TypeAdapter[AnyClientEvent](Annotated[AnyClientEvent, Field(discriminator="type")])
 
 
 class StatusEvent(BaseModel):
@@ -106,6 +119,8 @@ class _Channel:
         voice: TextToSpeech | None,
         max_audio_bytes: int,
         text_enabled: bool,
+        interruptions: InterruptionService,
+        user_id: uuid.UUID,
     ) -> None:
         self._ws = websocket
         self._conversation = conversation
@@ -115,7 +130,11 @@ class _Channel:
         self._voice = voice
         self._max_audio_bytes = max_audio_bytes
         self._text_enabled = text_enabled
+        self._interruptions = interruptions
+        self._user_id = user_id
+        self.playing_changed: Callable[[bool], None] = lambda _: None
         self._turn = asyncio.Lock()
+        self._situation = ""
         self._announcements: set[asyncio.Task[None]] = set()
 
     async def send(self, event: BaseModel) -> None:
@@ -123,8 +142,11 @@ class _Channel:
 
     async def announce(self, message: str) -> None:
         await self._ws.send_text(message)
-        said = str(json.loads(message)["text"])
+        event = json.loads(message)
+        said = str(event["text"])
         self._conversation.note(said)
+        if event.get("quiet"):
+            return
         task = asyncio.create_task(self._say_when_free(said))
         self._announcements.add(task)
         task.add_done_callback(self._announcements.discard)
@@ -154,13 +176,22 @@ class _Channel:
         except ValidationError:
             await self.send(ErrorEvent(detail="Invalid message"))
             return
+        if isinstance(event, GameContext):
+            self._situation = describe(event)
+            return
+        if isinstance(event, PlayState):
+            self.playing_changed(event.playing)
+            return
+        if isinstance(event, AnnounceDue):
+            await self._announce_due(event)
+            return
         if isinstance(event, UserMessage) and not self._text_enabled:
             await self.send(ErrorEvent(detail=TEXT_DISABLED))
             return
 
         await self.send(StatusEvent(state="thinking"))
         if isinstance(event, UserMessage):
-            await self._reply_to(event.text)
+            await self._reply_to(event.text, self._take_situation())
         elif isinstance(event, ResolveAction):
             await self._resolve(event)
         else:
@@ -168,7 +199,29 @@ class _Channel:
         await self.send(StatusEvent(state="idle"))
         self._memory.release()
 
+    async def _announce_due(self, event: AnnounceDue) -> None:
+        try:
+            said, quiet = await self._interruptions.announcement(
+                self._user_id, event.kind, event.id
+            )
+        except NotDueError:
+            return
+        self._conversation.note(said)
+        await self.send(
+            AssistantMessage(
+                text=said, mode=Mode.NORMAL, teasing_allowed=self._conversation.teasing_allowed
+            )
+        )
+        if not quiet and self._voice is not None:
+            await self._speak(said)
+            await self.send(StatusEvent(state="idle"))
+
+    def _take_situation(self) -> str:
+        situation, self._situation = self._situation, ""
+        return situation
+
     async def _handle_audio(self, audio: bytes) -> None:
+        situation = self._take_situation()
         if len(audio) > self._max_audio_bytes:
             await self.send(ErrorEvent(detail=TOO_LONG))
             return
@@ -184,15 +237,15 @@ class _Channel:
         logger.info("Transcribed in %.2fs", time.perf_counter() - started)
         if transcript:
             await self.send(UserTranscript(text=transcript))
-            await self._reply_to(transcript)
+            await self._reply_to(transcript, situation)
         else:
             await self.send(ErrorEvent(detail=NOT_HEARD))
         await self.send(StatusEvent(state="idle"))
         self._memory.release()
 
-    async def _reply_to(self, text: str) -> None:
+    async def _reply_to(self, text: str, situation: str) -> None:
         try:
-            turn = await self._conversation.respond(text)
+            turn = await self._conversation.respond(text, situation)
         except ValueError as exc:
             await self.send(ErrorEvent(detail=str(exc)))
         except RateLimitedError:
@@ -301,6 +354,8 @@ async def voice_channel(websocket: WebSocket, tz: str | None = None, speak: bool
         state.voice if speak else None,
         state.settings.max_audio_bytes,
         state.settings.dev_text_channel_enabled,
+        state.interruptions,
+        user.id,
     )
 
     async def signed_in() -> bool:
@@ -315,6 +370,7 @@ async def voice_channel(websocket: WebSocket, tz: str | None = None, speak: bool
         await channel.announce(message)
 
     disconnect = state.hub.connect(user.id, announce)
+    channel.playing_changed = partial(state.hub.set_playing, announce)
     try:
         await state.reminders.dispatch_due()
         while True:

@@ -47,6 +47,9 @@ export class ReminderAlerts {
         return;
       }
       announced = reminder.id;
+      if (reminder.quiet) {
+        return;
+      }
       void this.player.chime();
       if (this.permission() === 'granted' && !this.document.hasFocus()) {
         this.notifier.show('Companion', reminder.text);

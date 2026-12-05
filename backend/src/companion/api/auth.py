@@ -1,10 +1,11 @@
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import time
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from companion.accounts.service import (
     Account,
@@ -17,9 +18,16 @@ from companion.api.session import (
     SESSION_COOKIE,
     Accounts,
     CurrentAccount,
+    UserId,
     set_session_cookie,
 )
-from companion.users import DEFAULT_TIMEZONE, valid_timezone
+from companion.users import (
+    DEFAULT_TIMEZONE,
+    QuietHours,
+    quiet_hours,
+    set_quiet_hours,
+    valid_timezone,
+)
 
 router = APIRouter(prefix="/api", tags=["accounts"])
 
@@ -61,6 +69,19 @@ class PasswordChange(_Body):
 
 class Confirmation(_Body):
     password: Password
+
+
+class QuietHoursBody(_Body):
+    start: time | None = None
+    end: time | None = None
+
+    @model_validator(mode="after")
+    def both_or_neither(self) -> "QuietHoursBody":
+        if (self.start is None) != (self.end is None):
+            raise ValueError("quiet hours need a start and an end")
+        if self.start is not None and self.start == self.end:
+            raise ValueError("quiet hours cannot start and end at the same time")
+        return self
 
 
 class AccountOut(BaseModel):
@@ -140,6 +161,20 @@ async def change_password(
     with _explained():
         token = await accounts.change_password(account.id, body.current, body.new)
     set_session_cookie(response, request.app.state.settings, token)
+
+
+@router.get("/account/quiet-hours")
+async def read_quiet_hours(request: Request, user_id: UserId) -> QuietHoursBody:
+    hours = await quiet_hours(request.app.state.sessions, user_id)
+    return QuietHoursBody(start=hours.start, end=hours.end)
+
+
+@router.put("/account/quiet-hours")
+async def update_quiet_hours(
+    body: QuietHoursBody, request: Request, user_id: UserId
+) -> QuietHoursBody:
+    await set_quiet_hours(request.app.state.sessions, user_id, QuietHours(body.start, body.end))
+    return body
 
 
 @router.post("/account/delete", status_code=status.HTTP_204_NO_CONTENT)

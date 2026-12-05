@@ -23,7 +23,12 @@ from companion.llm import ToolCall
 def test_three_tools_are_offered_with_json_schemas() -> None:
     by_name = {tool.name: tool for tool in TOOLS}
 
-    assert set(by_name) == {"add_tasks_and_reminders", "create_weekly_plan", "complete_tasks"}
+    assert set(by_name) == {
+        "add_tasks_and_reminders",
+        "create_weekly_plan",
+        "complete_tasks",
+        "change_reminders",
+    }
     assert by_name["complete_tasks"].parameters["required"] == ["titles"]
     lists = by_name["add_tasks_and_reminders"].parameters["properties"]
     assert lists["reminders"]["items"]["required"] == ["title", "when"]

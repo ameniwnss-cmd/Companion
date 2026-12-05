@@ -15,7 +15,7 @@ import { Icon, IconName } from '../ui/icon';
       </h2>
       <ng-content />
       <a
-        class="flex items-center justify-center gap-1 text-sm font-bold text-ink no-underline hover:underline"
+        class="flex min-h-6 items-center justify-center gap-1 text-sm font-bold text-ink no-underline hover:underline"
         [routerLink]="link()"
       >
         {{ linkLabel() }} <app-icon name="arrow-right" />

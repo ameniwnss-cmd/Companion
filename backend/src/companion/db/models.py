@@ -36,6 +36,8 @@ class User(Base):
     timezone: Mapped[str] = mapped_column(String(64), default="UTC")
     name: Mapped[str | None] = mapped_column(String(80))
     password_hash: Mapped[str | None] = mapped_column(String(255))
+    quiet_from: Mapped[time | None] = mapped_column(Time)
+    quiet_until: Mapped[time | None] = mapped_column(Time)
     created_at: Mapped[CreatedAt]
 
 
@@ -98,11 +100,44 @@ class SparkEntry(Base):
     created_at: Mapped[CreatedAt]
 
 
+class LevelProgress(Base):
+    __tablename__ = "level_progress"
+    __table_args__ = (UniqueConstraint("user_id", "level", name="uq_level_progress_user_level"),)
+
+    id: Mapped[UuidPk]
+    user_id: Mapped[OwnerId]
+    level: Mapped[int]
+    best_time_ms: Mapped[int | None]
+    best_stars: Mapped[int]
+    best_score: Mapped[int]
+    golden: Mapped[bool]
+    first_cleared_at: Mapped[Timestamp | None]
+    created_at: Mapped[CreatedAt]
+
+
+class Interruption(Base):
+    __tablename__ = "interruptions"
+    __table_args__ = (
+        UniqueConstraint("user_id", "item_id", "due_at", name="uq_interruptions_occurrence"),
+    )
+
+    id: Mapped[UuidPk]
+    user_id: Mapped[OwnerId]
+    item_id: Mapped[uuid.UUID]
+    due_at: Mapped[Timestamp]
+    delayed_minutes: Mapped[int] = mapped_column(default=0)
+    wake_at: Mapped[Timestamp | None]
+    settled: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[CreatedAt]
+
+
 class ActionKind(StrEnum):
     TASK = "task"
     REMINDER = "reminder"
     WEEKLY_PLAN = "weekly_plan"
     COMPLETE_TASK = "complete_task"
+    CANCEL_REMINDER = "cancel_reminder"
+    MOVE_REMINDER = "move_reminder"
 
 
 class ActionStatus(StrEnum):

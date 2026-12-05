@@ -41,11 +41,47 @@ _RELATIVE = re.compile(r"\bin (\d+|" + "|".join(_NUMBERS) + r") (minute|min|hour
 _AM_PM = re.compile(r"\b(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)(?=\W|$)")
 _TWENTY_FOUR_HOUR = re.compile(r"\b(\d{1,2}):(\d{2})\b")
 _BARE_HOUR = re.compile(r"\b(?:at|around|by) (\d{1,2})\b")
+_DOTTED_CLOCK = re.compile(r"\b(\d{1,2})\.(\d{2})(?!\d)")
+_SPOKEN_CLOCK = re.compile(r"\b(\d{1,2})[. ](\d{2})(?!\d)")
+_BARE_CLOCK = re.compile(r"(?:(?:at|to) )?(\d{1,2})(?::(\d{2}))?")
+_ANY_CLOCK = re.compile(r"\b(\d{1,2})(?::(\d{2}))?(?:\s*([ap])\.?m\b)?")
 _WEEKDAY = re.compile(r"\b(" + "|".join(WEEKDAYS) + r")\b")
+
+
+def parse_new_time(phrase: str, old: datetime, now: datetime) -> datetime | None:
+    bare = _BARE_CLOCK.fullmatch(_DOTTED_CLOCK.sub(r"\1:\2", phrase.lower().strip(" .")))
+    if bare is not None:
+        hour, minute = int(bare[1]), int(bare[2] or 0)
+        if 1 <= hour <= 12 and minute <= 59:
+            local = old.astimezone(now.tzinfo)
+            options = [
+                datetime.combine(local.date(), time(hour % 12 + half, minute), tzinfo=now.tzinfo)
+                for half in (0, 12)
+            ]
+            ahead = [option for option in options if option > now]
+            if ahead:
+                return min(ahead, key=lambda option: abs(option - local))
+    return parse_when(phrase, now)
+
+
+def same_clock(phrase: str, moment: datetime) -> bool:
+    text = _SPOKEN_CLOCK.sub(r"\1:\2", phrase.lower())
+    found = list(_ANY_CLOCK.finditer(text))
+    exact = [match for match in found if match[2] or match[3]]
+    return any(_is_clock(match, moment) for match in exact or found)
+
+
+def _is_clock(match: re.Match[str], moment: datetime) -> bool:
+    hour, minute, half = int(match[1]), int(match[2] or 0), match[3]
+    if half:
+        hour = hour % 12 + (12 if half == "p" else 0)
+        return (hour, minute) == (moment.hour, moment.minute)
+    return (hour % 12, minute) == (moment.hour % 12, moment.minute)
 
 
 def parse_when(phrase: str, now: datetime) -> datetime | None:
     text = " ".join(phrase.lower().replace(",", " ").split())
+    text = _DOTTED_CLOCK.sub(r"\1:\2", text)
 
     relative = _relative(text, now)
     if relative is not None:

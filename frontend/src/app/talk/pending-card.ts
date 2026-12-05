@@ -9,20 +9,15 @@ import {
 import { ActionKind, PendingItem } from '../session/protocol';
 import { Button } from '../ui/button';
 import { Icon, IconName } from '../ui/icon';
-import { ticksOff } from './ticks-off';
-
-const KIND_LABELS: Record<ActionKind, string> = {
-  task: 'New quest',
-  reminder: 'New reminder',
-  weekly_plan: 'New weekly plan',
-  complete_task: 'Quest done',
-};
+import { batchTitle, confirmWords } from './action-words';
 
 const KIND_ICONS: Record<ActionKind, IconName> = {
   task: 'quests',
   reminder: 'bell',
   weekly_plan: 'calendar',
   complete_task: 'promise',
+  cancel_reminder: 'bell',
+  move_reminder: 'bell',
 };
 
 @Component({
@@ -69,16 +64,6 @@ export class PendingCard {
 
   protected readonly icons = KIND_ICONS;
 
-  protected readonly title = computed(() => {
-    const items = this.items();
-    if (items.length === 1) {
-      return KIND_LABELS[items[0].kind];
-    }
-    return ticksOff(items) ? `${items.length} quests done` : `${items.length} new things`;
-  });
-
-  protected readonly confirmLabel = computed(() => {
-    const verb = ticksOff(this.items()) ? 'Tick off' : 'Save';
-    return this.items().length === 1 ? verb : `${verb} all`;
-  });
+  protected readonly title = computed(() => batchTitle(this.items()));
+  protected readonly confirmLabel = computed(() => confirmWords(this.items()));
 }

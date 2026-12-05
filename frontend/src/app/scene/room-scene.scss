@@ -90,3 +90,15 @@
   box-shadow: 4px 4px 0 var(--mint-deep);
   animation: fall 14s linear infinite;
 }
+
+:host(.still) {
+  .art {
+    animation: none;
+  }
+
+  .glow,
+  .firefly,
+  .leaf {
+    display: none;
+  }
+}

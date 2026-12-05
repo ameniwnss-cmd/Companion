@@ -52,7 +52,7 @@ describe('App', () => {
     const links = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('nav a')).map(
       (a) => a.textContent?.trim(),
     );
-    expect(links.slice(0, 4)).toEqual(['My room', 'Quest log', 'Diary', 'Account']);
+    expect(links.slice(0, 5)).toEqual(['My room', 'Quest log', 'Diary', 'Play', 'Account']);
   });
 
   it('sends a visitor to the welcome page, remembering where they were going', async () => {

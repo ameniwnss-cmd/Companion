@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CompanionSession } from '../session/companion-session';
-import { ActionKind, PendingItem } from '../session/protocol';
 import { PushToTalk } from '../session/push-to-talk';
+import { ACTION_WORDS, confirmWords } from '../talk/action-words';
 import { AudioPlayer } from '../voice/audio-player';
 
 @Component({
@@ -18,16 +18,8 @@ export class DevChat {
   protected readonly talk = inject(PushToTalk);
   protected readonly player = inject(AudioPlayer);
   protected readonly draft = signal('');
-  protected readonly kindLabels: Record<ActionKind, string> = {
-    task: 'Task',
-    reminder: 'Reminder',
-    weekly_plan: 'Weekly plan',
-    complete_task: 'Quest done',
-  };
-
-  protected confirmLabel(items: readonly PendingItem[]): string {
-    return items.every((item) => item.kind === 'complete_task') ? 'Tick off' : 'Save';
-  }
+  protected readonly words = ACTION_WORDS;
+  protected readonly confirmLabel = confirmWords;
 
   protected send(): void {
     this.chat.send(this.draft());

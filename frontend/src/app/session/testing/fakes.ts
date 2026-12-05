@@ -6,21 +6,25 @@ import {
   VoiceDetectorEvents,
   VoiceDetectorFactory,
 } from '../../voice/voice-detector';
-import { SocketFactory } from '../companion-session';
+import { SocketFactory, SocketHooks } from '../companion-session';
 import { Incoming, Outgoing } from '../protocol';
 
 export class FakeSocket {
   readonly sent: Outgoing[] = [];
   readonly urls: string[] = [];
-  private readonly incoming = new Subject<Incoming>();
+  private incoming = new Subject<Incoming>();
+  private hooks: SocketHooks | null = null;
+  connections = 0;
 
-  readonly factory: SocketFactory = (url) => {
+  readonly factory: SocketFactory = (url, hooks) => {
     this.urls.push(url);
+    this.hooks = hooks;
     // The fake implements only subscribe() and next(), the two methods the service uses.
     return this as unknown as WebSocketSubject<Incoming | Outgoing>;
   };
 
   subscribe(observer: Partial<Observer<Incoming>>): Subscription {
+    this.connections += 1;
     return this.incoming.subscribe(observer);
   }
 
@@ -33,7 +37,19 @@ export class FakeSocket {
   }
 
   fail(): void {
-    this.incoming.error(new Error('connection refused'));
+    const broken = this.incoming;
+    this.incoming = new Subject<Incoming>();
+    broken.error(new Error('connection refused'));
+  }
+
+  open(): void {
+    this.hooks?.opened();
+  }
+
+  closeWith(code: number): void {
+    this.hooks?.closed(code);
+    this.incoming.complete();
+    this.incoming = new Subject<Incoming>();
   }
 }
 

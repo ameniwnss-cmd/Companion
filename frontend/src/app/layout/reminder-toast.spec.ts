@@ -35,7 +35,13 @@ describe('ReminderToast', () => {
   const toast = () => page.querySelector('[data-testid="reminder-alert"]');
 
   async function remind(id: string, title: string): Promise<void> {
-    socket.emit({ type: 'reminder_due', id, title, text: `Hey, reminder: ${title}.` });
+    socket.emit({
+      type: 'reminder_due',
+      quiet: false,
+      id,
+      title,
+      text: `Hey, reminder: ${title}.`,
+    });
     await fixture.whenStable();
   }
 
@@ -69,6 +75,18 @@ describe('ReminderToast', () => {
     (toast()?.querySelector('button') as HTMLButtonElement).click();
     await fixture.whenStable();
     expect(toast()).toBeNull();
+  });
+
+  it('stays silent during quiet hours but still shows the reminder', async () => {
+    setUp('granted');
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+
+    socket.emit({ type: 'reminder_due', quiet: true, id: 'r1', title: 'tea', text: 'Tea time.' });
+    await fixture.whenStable();
+
+    expect(toast()?.textContent).toContain('Tea time.');
+    expect(player.chimes).toBe(0);
+    expect(notifier.shown).toEqual([]);
   });
 
   it('chimes once for each new reminder', async () => {

@@ -73,6 +73,15 @@ def _view(task: Task, today: date) -> TaskView:
     )
 
 
+async def tick(session: AsyncSession, task: Task, done: bool, today: date) -> None:
+    if task.repeat_days:
+        task.done_on = today if done else None
+    else:
+        task.done = done
+    if done:
+        await reward_quest(session, task, today)
+
+
 class PlansService:
     def __init__(
         self, sessions: SessionFactory, *, clock: Callable[[], datetime] = utc_now
@@ -139,12 +148,7 @@ class PlansService:
         async with self._sessions() as session, session.begin():
             task = await self._owned_task(session, user_id, task_id)
             today = await self._today(session, user_id)
-            if task.repeat_days:
-                task.done_on = today if done else None
-            else:
-                task.done = done
-            if done:
-                await reward_quest(session, task, today)
+            await tick(session, task, done, today)
             return _view(task, today)
 
     async def reminders(self, user_id: uuid.UUID) -> list[ReminderView]:

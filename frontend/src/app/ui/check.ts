@@ -6,7 +6,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
     <label class="flex cursor-pointer items-center gap-2">
       <input
         type="checkbox"
-        class="peer size-5 flex-none cursor-pointer appearance-none rounded-xs border-2 border-ink bg-parchment bg-[length:80%] bg-center bg-no-repeat checked:bg-mint"
+        class="peer size-6 flex-none cursor-pointer appearance-none rounded-xs border-2 border-ink bg-parchment bg-[length:80%] bg-center bg-no-repeat checked:bg-mint"
         [checked]="checked()"
         (change)="toggled.emit()"
       />

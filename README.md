@@ -10,8 +10,8 @@ six" into a real reminder once you confirm it.
 
 **[Watch the demo](https://drive.google.com/file/d/1vVqiOsxZKLSJOrCRkGCAAewaujmxlAHf/view?usp=sharing)**
 
-> The demo and screenshot show the first version. Accounts, hand-added quests, Sparks and the new
-> design came after it; a demo of the newest version is coming soon.
+> The demo and screenshot show the first version. Accounts, hand-added quests, Sparks, the game and
+> the new design came after it; a demo of the newest version is coming soon.
 
 ![The companion's pixel-art room with the orb, today's quests and reminders](docs/screenshot.webp)
 
@@ -19,9 +19,9 @@ six" into a real reminder once you confirm it.
 
 - **You talk, it talks back.** Push-to-talk, an animated orb that reacts to audio, and live
   captions for both sides. There is no chat box.
-- **Actions with consent.** The model proposes tasks, reminders and weekly plans, and ticks off
-  the quests you say you finished. Nothing is saved until you say yes, and "undo" takes it back
-  ([ADR 0004](docs/adr/0004-pending-actions.md)).
+- **Actions with consent.** The model proposes tasks, reminders and weekly plans, ticks off the
+  quests you say you finished, and moves or removes reminders. Nothing is saved until you say yes,
+  and "undo" takes it back ([ADR 0004](docs/adr/0004-pending-actions.md)).
 - **Safety enforced in code, not just prompts.** A mode router turns the banter off when you are
   struggling, and "stop teasing" is a hard switch ([ADR 0003](docs/adr/0003-safety-mode-router.md)).
 - **Typed long-term memory.** Preferences, goals, commitments, habits and recent context, which
@@ -29,9 +29,12 @@ six" into a real reminder once you confirm it.
 - **Model-agnostic and free to run.** Language, speech and embedding providers sit behind small
   interfaces: a hosted free tier or a fully offline local model, chosen by one setting
   ([ADR 0002](docs/adr/0002-ai-providers.md)).
+- **A game you earn.** Finished quests pay Sparks that open levels of a small platform game,
+  which pauses at a safe moment when something timed is due.
 - **Measured, not guessed.** Model choices are backed by a written spike
   ([local LLM spike](docs/spikes/local-llm-spike.md)) and an evaluation suite that grades the real
-  model on personality, safety, tool use and honesty ([latest results](docs/evals/latest.md)).
+  model on personality, safety, tool use and honesty ([all categories](docs/evals/latest.md),
+  [latest actions run](docs/evals/actions.md)).
 
 ## Architecture
 
@@ -72,6 +75,19 @@ flowchart LR
 | Quality  | pytest, Vitest, Playwright, mypy `--strict`, ruff, ESLint, Prettier, GitHub Actions |
 | Run      | Docker Compose                                                             |
 
+## Performance
+
+Measured on a development laptop on 2026-12-05.
+
+| What | Result |
+| ---- | ------ |
+| Speech-to-text, Groq free tier | median 1.1 s, 90th percentile 2.3 s (41 turns) |
+| Reply, including safety check and memory recall | median 1.0 s, 90th percentile 2.4 s (29 turns) |
+| First audio from the local Kokoro voice | median 1.1 s, 90th percentile 1.7 s (47 replies) |
+| Game, time spent on one frame | 1.2 ms of the 16.7 ms available; 4.1 ms with the CPU slowed 4× |
+| Game, frame rate in headless Chrome without a GPU | 56 per second; 43 with the CPU slowed 4× |
+| Initial download of the app | about 110 kB compressed; the game loads only when opened |
+
 ## Getting started
 
 Prerequisites: Docker, Python 3.13 with [uv](https://docs.astral.sh/uv/), and Node 24.
@@ -104,8 +120,13 @@ The orb listens, thinks and talks back, with live captions for both sides.
   there. Reminders chime, are spoken aloud and can pop up as system notifications.
 - **Quest log** shows every task, reminder and weekly plan, including routines that repeat on
   chosen days. Quests can also be added and edited by hand, and finishing them earns Sparks.
+- **Play** is Firefly Grove, a small platform game. Sparks from finished quests open new levels.
+  Hold T while playing to talk to your companion, who knows how the run is going
+  ([ADR 0012](docs/adr/0012-firefly-grove.md)). When something timed comes due, the game pauses
+  at a safe moment; you can delay it for 30 minutes in total, and quiet hours keep reminders silent
+  ([ADR 0013](docs/adr/0013-interruptions.md)).
 - **Diary** shows what the companion remembers about you and the words each memory came from,
-  and lets you edit or delete it.
+  and lets you edit or delete it. It also keeps the game's milestones.
 - **Dev** (development builds only) is a text chat that also shows the safety mode chosen for
   each reply.
 
@@ -160,7 +181,9 @@ npm run e2e
 
 Playwright starts its own backend (scripted fake AI, its own `companion_e2e` database) and
 frontend on ports 8100 and 4300, then holds the talk button with a fake microphone: the spoken
-request becomes a confirmation card, is saved, and shows up in the quest log. It also runs in CI.
+request becomes a confirmation card, is saved, and shows up in the quest log. Further tests follow
+finished quests to Sparks, an unlocked level and the Diary, and check that something timed
+interrupts the game. It also runs in CI.
 
 ### Evaluation suite
 
@@ -176,7 +199,8 @@ holds realistic conversations (a skipped workout, grief, a crisis, a body roast,
 once, a weekday routine, a weekly schedule) and grades each reply. Code checks everything it can,
 such as the safety mode, the tool calls, the repeat days and banned body comments; a judge prompt
 is used only for tone. It needs a real model in `backend/.env`, makes a few dozen calls, and
-writes [docs/evals/latest.md](docs/evals/latest.md). Run it after changing the prompt, the
+writes [docs/evals/latest.md](docs/evals/latest.md) (use `--report` to keep it when running one
+category). Run it after changing the prompt, the
 personality or the model.
 
 ## Project structure
@@ -193,6 +217,7 @@ personality or the model.
 ├── frontend/src/app/
 │   ├── talk/             the room: voice conversation with today's tasks and reminders
 │   ├── orb/              the animated orb, driven by state and voice level
+│   ├── play/             Firefly Grove: level screens, and the game itself in game/
 │   ├── scene/            the animated pixel room backdrop
 │   ├── layout/           top bar, page frame and side cards
 │   ├── ui/               shared building blocks: button, card, form field, dialog, pipes, directives
@@ -221,10 +246,13 @@ personality or the model.
 - [x] **5. Interface:** pixel room, orb, push-to-talk, captions, quest log and diary
 - [x] **6. Evals and end-to-end tests:** personality and safety eval suite, Playwright
 - [x] **7. Polish:** ticking off quests by voice, demo video, final documentation
+- [x] **8. A place to come back to:** accounts, hand-added quests, Sparks and the new design
+- [x] **9. Firefly Grove:** the game, talking while playing, timed interruptions and milestones
 
 ### Next steps
 
 - Deployment, with a shared sign-in limit and password reset
+- Moving and removing quests by voice, as reminders already can be
 - Per-user usage limits on the language model and speech services
 - Offline speech-to-text with a local Whisper model
 

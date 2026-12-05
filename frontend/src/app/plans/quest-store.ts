@@ -97,6 +97,10 @@ export class QuestStore {
     }
   }
 
+  refreshSparks(): void {
+    this.sparkSummary.reload();
+  }
+
   async setDone(task: Task, done: boolean): Promise<void> {
     this.failure.set(null);
     this.replace({ ...task, done });

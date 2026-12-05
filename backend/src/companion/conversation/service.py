@@ -6,7 +6,14 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from companion.actions.answers import Answer, classify_answer
-from companion.actions.service import UNCLEAR_DETAILS, ActionGateway, Proposal, Resolution
+from companion.actions.choosing import ReminderChoice
+from companion.actions.service import (
+    UNCLEAR_DETAILS,
+    ActionGateway,
+    Proposal,
+    Rejection,
+    Resolution,
+)
 from companion.actions.tools import TOOLS
 from companion.conversation.personality import Personality
 from companion.conversation.safety import (
@@ -57,12 +64,16 @@ TOOLS_GUIDE = (
     "When they say they finished one of their open tasks, call complete_tasks with its exact "
     "title from the list; if they only mention doing something that is not on the list, just "
     "react to it. "
-    "The app reads it back and asks them to confirm, so never say it is already saved or "
-    "ticked off. "
-    "Never say you will add, set or save something unless you call the tool in that reply; "
-    "if you are not sure they want it, ask them instead."
+    "To remove a reminder they already have, or move it to another time, call "
+    "change_reminders with its title and time copied from their upcoming reminders; never add "
+    "a second reminder to change one. "
+    "The app reads it back and asks them to confirm, so never say it is already saved, "
+    "removed or ticked off. "
+    "Never say you will add, set, save, move, drop or keep only something unless you call the "
+    "tool in that reply; if you are not sure they want it, ask them instead."
 )
 OPEN_TASKS_GUIDE = "The user's open tasks, by exact title:"
+REMINDERS_GUIDE = "The user's upcoming reminders, as title, then time:"
 
 
 _QUOTES = str.maketrans(
@@ -88,6 +99,12 @@ def tasks_block(titles: Sequence[str]) -> str:
     if not titles:
         return ""
     return "\n".join([OPEN_TASKS_GUIDE, *(f"- {title}" for title in titles)])
+
+
+def reminders_block(reminders: Sequence[str]) -> str:
+    if not reminders:
+        return ""
+    return "\n".join([REMINDERS_GUIDE, *(f"- {reminder}" for reminder in reminders)])
 
 
 def _join(*parts: str) -> str:
@@ -140,12 +157,13 @@ class Conversation:
         self._examples = tuple(_normalise(s) for s in personality.example_sentences)
         self._history: list[ChatMessage] = []
         self.teasing_allowed = True
+        self._choice: ReminderChoice | None = None
 
     @property
     def history(self) -> tuple[ChatMessage, ...]:
         return tuple(self._history)
 
-    async def respond(self, user_text: str) -> Turn:
+    async def respond(self, user_text: str, situation: str = "") -> Turn:
         text = user_text.strip()
         if not text:
             raise ValueError("Message is empty")
@@ -163,18 +181,27 @@ class Conversation:
             elif answer is Answer.UNDO and (saved := await self._actions.last_saved()) is not None:
                 return self._answered(text, await self._actions.undo(saved))
 
-        started = time.perf_counter()
         teasing_allowed = update_teasing(self.teasing_allowed, text)
+        choice, self._choice = self._choice, None
+        if choice is not None and self._actions is not None and rule_mode(text) is Mode.NORMAL:
+            outcome = await self._actions.choose(choice, text)
+            if outcome is not None:
+                turn = self._outcome_turn(outcome, Mode.NORMAL, teasing_allowed, superseded)
+                return self._finish(text, turn)
+
+        started = time.perf_counter()
         classifying = asyncio.create_task(classify(self._llm, self._history, text))
-        memories, open_tasks = await asyncio.gather(self._recall(text), self._open_tasks())
+        memories, open_tasks, upcoming = await asyncio.gather(
+            self._recall(text), self._open_tasks(), self._upcoming_reminders()
+        )
         remembered = memory_block(memories)
-        listed = tasks_block(open_tasks)
+        listed = _join(tasks_block(open_tasks), reminders_block(upcoming))
         recalled = time.perf_counter()
         drafting = None
         if rule_mode(text) is Mode.NORMAL:
             drafting = asyncio.create_task(
                 self._ask(
-                    self._system(Mode.NORMAL, teasing_allowed, remembered, listed),
+                    self._system(Mode.NORMAL, teasing_allowed, remembered, listed, situation),
                     text,
                     self._tools,
                 )
@@ -192,7 +219,9 @@ class Conversation:
                     drafting.cancel()
                     await asyncio.gather(drafting, return_exceptions=True)
                 reply = await self._ask(
-                    self._system(mode, teasing_allowed, remembered, listed), text, tools
+                    self._system(mode, teasing_allowed, remembered, listed, situation),
+                    text,
+                    tools,
                 )
         except ToolCallError:
             return self._finish(
@@ -206,11 +235,8 @@ class Conversation:
             time.perf_counter() - started,
         )
         if reply.tool_calls and tools and self._actions is not None:
-            outcome = await self._actions.propose(reply.tool_calls)
-            if isinstance(outcome, Proposal):
-                turn = Turn(outcome.question, mode, teasing_allowed, outcome, superseded)
-            else:
-                turn = Turn(outcome.message, mode, teasing_allowed, resolution=superseded)
+            outcome = await self._actions.propose(reply.tool_calls, text)
+            turn = self._outcome_turn(outcome, mode, teasing_allowed, superseded)
             return self._finish(text, turn, learn)
 
         spoken = to_speech(reply.text)
@@ -219,7 +245,10 @@ class Conversation:
             retry_system = self._personality.system_prompt(
                 mode, teasing_allowed=teasing_allowed, include_examples=False
             )
-            retry = await self._ask(_join(retry_system, remembered, RETRY_NOTES[problem]), text, ())
+            playing = situation if mode is not Mode.CRISIS else ""
+            retry = await self._ask(
+                _join(retry_system, remembered, playing, RETRY_NOTES[problem]), text, ()
+            )
             spoken = to_speech(retry.text)
             if self._check(spoken, text) is ReplyProblem.MENTIONS_BODY:
                 spoken = BODY_SAFE_REPLY
@@ -228,15 +257,30 @@ class Conversation:
             spoken = f"{spoken} {CRISIS_SUPPORT_LINE}"
         return self._finish(text, Turn(spoken, mode, teasing_allowed, resolution=superseded), learn)
 
+    def _outcome_turn(
+        self,
+        outcome: Proposal | Rejection,
+        mode: Mode,
+        teasing_allowed: bool,
+        superseded: Resolution | None,
+    ) -> Turn:
+        if isinstance(outcome, Proposal):
+            return Turn(outcome.question, mode, teasing_allowed, outcome, superseded)
+        self._choice = outcome.choice
+        return Turn(outcome.message, mode, teasing_allowed, resolution=superseded)
+
     @property
     def _tools(self) -> Sequence[ToolSpec]:
         return TOOLS if self._actions is not None else ()
 
-    def _system(self, mode: Mode, teasing_allowed: bool, remembered: str, listed: str) -> str:
+    def _system(
+        self, mode: Mode, teasing_allowed: bool, remembered: str, listed: str, situation: str
+    ) -> str:
         with_tools = self._actions is not None and mode is not Mode.CRISIS
         return _join(
             self._personality.system_prompt(mode, teasing_allowed=teasing_allowed),
             remembered,
+            situation if mode is not Mode.CRISIS else "",
             TOOLS_GUIDE if with_tools else "",
             listed if with_tools else "",
         )
@@ -245,6 +289,11 @@ class Conversation:
         if self._actions is None:
             return []
         return await self._actions.open_tasks()
+
+    async def _upcoming_reminders(self) -> list[str]:
+        if self._actions is None:
+            return []
+        return await self._actions.upcoming_reminders()
 
     def note(self, said: str) -> None:
         self._history.append(ChatMessage(Role.ASSISTANT, said))

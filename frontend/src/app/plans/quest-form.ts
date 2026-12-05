@@ -53,7 +53,7 @@ function localInput(iso: string | null): string {
       <label class="flex items-center gap-2 text-sm font-bold">
         <input
           type="checkbox"
-          class="size-4 accent-mint-deep scheme-light"
+          class="size-6 accent-mint-deep scheme-light"
           formControlName="repeats"
         />
         It repeats

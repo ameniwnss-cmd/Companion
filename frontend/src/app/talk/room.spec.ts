@@ -23,6 +23,9 @@ class QuietPlayer extends FakePlayer {
 
 class IdleRecorder {
   readonly recording = signal(false);
+  stop(): Promise<Blob | null> {
+    return Promise.resolve(null);
+  }
   level(): number {
     return 0;
   }
