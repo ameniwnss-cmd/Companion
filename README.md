@@ -245,9 +245,10 @@ personality or the model.
 - [x] **4. Voice:** Groq Whisper speech-to-text, Kokoro voice, audio over the WebSocket
 - [x] **5. Interface:** pixel room, orb, push-to-talk, captions, quest log and diary
 - [x] **6. Evals and end-to-end tests:** personality and safety eval suite, Playwright
-- [x] **7. Polish:** ticking off quests by voice, demo video, final documentation
+- [x] **7. Polish:** ticking off quests by voice, demo video v1
 - [x] **8. A place to come back to:** accounts, hand-added quests, Sparks and the new design
 - [x] **9. Firefly Grove:** the game, talking while playing, timed interruptions and milestones
+- [ ] **10. Demo video v2:** a new video and screenshot of the current version
 
 ### Next steps
 
